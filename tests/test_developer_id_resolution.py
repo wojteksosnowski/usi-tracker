@@ -48,3 +48,41 @@ def test_fast_map_takes_precedence_and_unknown_ids_resolve_to_none(dm, isolated_
     assert _resolve_usi_dev_id_for_raw(raw, base, {("rp", "3797"): "DEV-FROM-MAP"}) == "DEV-FROM-MAP"
     assert _resolve_usi_dev_id_for_raw({"sources": {"rp": {"vendor_id": "999999"}}}, base) is None
     assert _resolve_usi_dev_id_for_raw({"sources": {}}, base) is None
+
+
+def test_shared_developer_index_follows_index_file_and_directory(isolated_runtime, dm):
+    """The RAM snapshot must reload when the index file changes (and not serve another dev_dir's entries)."""
+    import os
+    from python_worker import developer_index, config
+
+    developer_index.rebuild(isolated_runtime["data_dir"], config.USI_DEV_DIR)
+    first = developer_index.get_shared_developer_index()
+    assert first.get_developer("DEV-RP")["developer_slug"] == "rp-dev"
+    assert developer_index.get_shared_developer_index() is first               # unchanged file -> same snapshot
+
+    dm.create_developer_file({"usi_dev_id": "DEV-NEW", "developer_slug": "new-dev", "name": "New",
+                              "portal_mapping": {"rp": {"id": "5"}}})
+    developer_index.rebuild(isolated_runtime["data_dir"], config.USI_DEV_DIR)
+    idx_path = developer_index._index_path(config.USI_DEV_DIR)
+    os.utime(idx_path, (idx_path.stat().st_atime, idx_path.stat().st_mtime + 5))   # defeat coarse mtime clocks
+
+    second = developer_index.get_shared_developer_index()
+    assert second is not first
+    assert {d["usi_dev_id"] for d in second.list_developers()} >= {"DEV-RP", "DEV-OTO", "DEV-NEW"}
+
+
+def test_master_resolves_from_the_configured_public_tree(isolated_runtime):
+    """IM-* ids resolve to Public/USImaster of the configured tree (never the real Dropbox data)."""
+    import json
+    from python_worker import config
+    from python_worker.services.investment_identity import InvestmentIdentityResolver
+
+    master_dir = config.usi_master_dir()
+    assert isolated_runtime["public"] in master_dir.parents                     # inside tmp_path, not real data
+    master_dir.mkdir(parents=True, exist_ok=True)
+    (master_dir / f"{config.MASTER_FILE_PREFIX}IM-0042.json").write_text(json.dumps({"master_id": "IM-0042"}), encoding="utf-8")
+
+    resolver = InvestmentIdentityResolver(isolated_runtime["data_dir"], isolated_runtime["usi_dir"])
+    res = resolver.get_investment_resources("IM-0042")
+    assert res["type"] == "master" and res["files"]["anchor"] == master_dir / "inv_master_IM-0042.json"
+    assert resolver.get_investment_resources("IM-9999") is None

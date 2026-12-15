@@ -178,69 +178,6 @@ class DeveloperIndexer:
 
         return DeveloperIndexer._dev_id_cache.get((portal, clean_id))
 
-    def find_by_portal_id(self, portal: str, portal_id: str) -> dict | None:
-        """O(n) scan — finds developer with matching portal_mapping id/slug/agency_id."""
-        pid = str(portal_id)
-        seen_slugs = set()
-        for pattern in ("*/usi_dev_*.json", "usi_dev_*.json"):
-            for dev_file in self.repo.dev_dir.glob(pattern):
-                try:
-                    data = json.loads(dev_file.read_text(encoding="utf-8"))
-                except Exception as exc:
-                    logger.warning("Skipping unreadable developer file %s: %s", dev_file, exc)
-                    continue
-                slug = data.get("developer_slug", "")
-                if slug in seen_slugs:
-                    continue
-                seen_slugs.add(slug)
-                pm = (data.get("portal_mapping") or {}).get(portal) or {}
-                if (str(pm.get("id", "")) == pid
-                        or str(pm.get("slug", "")) == pid
-                        or str(pm.get("agency_id", "")) == pid):
-                    return data
-                for aid in pm.get("agency_ids", []):
-                    if str(aid) == pid:
-                        return data
-        return None
-
     # -------------------------------------------------------------------------
     # Generic event log
     # -------------------------------------------------------------------------
-
-_shared_index_instance = None
-_shared_index_mtime = 0
-
-def get_shared_developer_index():
-    """
-    Returns a RAM-cached version of the developer index for O(1) lookups.
-    Used by DeveloperRepository to avoid disk scans.
-    """
-    global _shared_index_instance, _shared_index_mtime
-    from python_worker.config import USI_DEV_DIR
-    from . import developer_index
-    
-    path = developer_index._index_path(USI_DEV_DIR)
-    mtime = 0
-    if path.exists():
-        try:
-            mtime = path.stat().st_mtime
-        except OSError:
-            pass
-    
-    if _shared_index_instance is None or _shared_index_mtime != mtime:
-        class RAMDeveloperIndex:
-            def __init__(self, dev_dir, mtime):
-                self.mtime = mtime
-                entries = developer_index.load(dev_dir) or []
-                self._id_map = {e.get("usi_dev_id"): e for e in entries if e.get("usi_dev_id")}
-                
-            def get_developer(self, usi_dev_id: str) -> dict | None:
-                return self._id_map.get(usi_dev_id)
-                
-            def list_developers(self):
-                return list(self._id_map.values())
-                
-        _shared_index_instance = RAMDeveloperIndex(USI_DEV_DIR, mtime)
-        _shared_index_mtime = mtime
-        
-    return _shared_index_instance

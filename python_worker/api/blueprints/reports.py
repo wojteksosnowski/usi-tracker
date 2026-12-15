@@ -27,7 +27,7 @@ def get_pending_summary():
     w pamięci RAM indeks deweloperów do wyciągnięcia podstawowych statystyk.
     """
     try:
-        from python_worker.developer_indexer import get_shared_developer_index
+        from python_worker.developer_index import get_shared_developer_index
         dev_index = get_shared_developer_index()
         if dev_index:
             # Pobieramy pre-kalkulowaną listę z pamięci podręcznej indeksu

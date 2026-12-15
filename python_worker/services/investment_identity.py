@@ -35,8 +35,8 @@ class InvestmentIdentityResolver:
     def get_investment_resources(self, inv_id: str) -> Optional[Dict[str, Any]]:
         # Master ID — bezpośrednia ścieżka do USImaster/
         if inv_id and inv_id.startswith("IM-"):
-            from python_worker.investment_merger import _usi_master_dir, MASTER_FILE_PREFIX
-            master_path = _usi_master_dir() / f"{MASTER_FILE_PREFIX}{inv_id}.json"
+            from python_worker.config import usi_master_dir, MASTER_FILE_PREFIX
+            master_path = usi_master_dir() / f"{MASTER_FILE_PREFIX}{inv_id}.json"
             if master_path.exists():
                 return {
                     "id": inv_id,

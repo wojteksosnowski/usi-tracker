@@ -96,7 +96,6 @@ class DeveloperManager:
     def get_existing_identifiers(self): return self.indexer.get_existing_identifiers()
     def invalidate_identifiers_cache(self): return self.indexer.invalidate_identifiers_cache()
     def find_developer_by_id(self, *args, **kwargs): return self.indexer.find_developer_by_id(*args, **kwargs)
-    def find_by_portal_id(self, *args, **kwargs): return self.indexer.find_by_portal_id(*args, **kwargs)
 
     # Merge Manager Delegation
     def merge_by_id(self, *args, **kwargs): return self.merger.merge_by_id(*args, **kwargs)

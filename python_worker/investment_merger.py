@@ -25,16 +25,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from python_worker.config import USI_DATA_DIR, PUBLIC_USI_DIR
+from python_worker.config import USI_DATA_DIR, PUBLIC_USI_DIR, MASTER_FILE_PREFIX, usi_master_dir
 from python_worker.services.investment_identity import InvestmentIdentityResolver
 from python_worker.logger_utils import log_to_processing_log
 from python_worker.services.amenity_normalizer import build_amenities
 from python_worker.services.amenity_scorer import compute_amenity_score, suggest_udogodnienia
 
 logger = logging.getLogger(__name__)
-
-MASTER_FILE_PREFIX = "inv_master_"
-
 
 def _atomic_write(path: Path, data: dict) -> None:
     """Atomowy zapis JSON — bezpieczny przy synchronizacji Dropbox."""
@@ -58,11 +55,6 @@ def _read_json(path: Path) -> Optional[dict]:
     except Exception as e:
         logger.error(f"JSON read error {path}: {e}")
         return None
-
-
-def _usi_master_dir() -> Path:
-    """Zwraca bezwzględną ścieżkę do Public/USImaster/."""
-    return Path(PUBLIC_USI_DIR).parent.parent / "Public" / "USImaster"
 
 
 class InvestmentMerger:
@@ -93,7 +85,7 @@ class InvestmentMerger:
 
     def _master_dir(self) -> Path:
         """Public/USImaster/ — jedyne miejsce przechowywania plików master."""
-        d = _usi_master_dir()
+        d = usi_master_dir()
         d.mkdir(parents=True, exist_ok=True)
         return d
 

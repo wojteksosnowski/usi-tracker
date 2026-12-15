@@ -324,3 +324,39 @@ def upsert_master(dev_dir: Path, master_data: dict, folder_name: str) -> bool:
         _dev_master_index_cache = None
         _dev_master_index_cache_mtime = 0
         return True
+
+
+class RAMDeveloperIndex:
+    """Read-only snapshot of the developer index for O(1) lookups by usi_dev_id."""
+
+    def __init__(self, dev_dir: Path, mtime: float):
+        self.mtime = mtime
+        entries = load(dev_dir) or []
+        self._id_map = {e.get("usi_dev_id"): e for e in entries if e.get("usi_dev_id")}
+
+    def get_developer(self, usi_dev_id: str) -> dict | None:
+        return self._id_map.get(usi_dev_id)
+
+    def list_developers(self) -> list[dict]:
+        return list(self._id_map.values())
+
+
+_shared_snapshot: RAMDeveloperIndex | None = None
+_shared_snapshot_key: tuple | None = None
+
+
+def get_shared_developer_index() -> RAMDeveloperIndex:
+    """RAM-cached snapshot of the developer index, reloaded when the index file or the dev dir changes."""
+    global _shared_snapshot, _shared_snapshot_key
+    from python_worker.config import USI_DEV_DIR
+
+    path = _index_path(USI_DEV_DIR)
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = 0
+    key = (str(path), mtime)
+    if _shared_snapshot is None or _shared_snapshot_key != key:
+        _shared_snapshot = RAMDeveloperIndex(USI_DEV_DIR, mtime)
+        _shared_snapshot_key = key
+    return _shared_snapshot

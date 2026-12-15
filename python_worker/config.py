@@ -27,6 +27,15 @@ PUBLIC_USI_DIR = Path(os.getenv("PUBLIC_USI_DIR", str(DROPBOX_PATH / "Public" / 
 USI_DEV_DIR = Path(os.getenv("USI_DEV_DIR", str(DROPBOX_PATH / "Public" / "USIdev")))
 USI_DEV_RAW_DIR = USI_DEV_DIR / "raw"
 
+
+# Masters (IM-*) group one investment across portals; they live next to USI/ and USIdata/ in Public/.
+MASTER_FILE_PREFIX = "inv_master_"
+
+
+def usi_master_dir() -> Path:
+    """Public/USImaster/, derived at call time from PUBLIC_USI_DIR (Public/USI) so it follows overrides."""
+    return Path(PUBLIC_USI_DIR).parent.parent / "Public" / "USImaster"
+
 # Ensure directories exist
 for d in [USI_DATA_DIR, PUBLIC_USI_DIR, USI_DEV_DIR, USI_DEV_RAW_DIR]:
     try:

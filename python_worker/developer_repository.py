@@ -746,22 +746,3 @@ class DeveloperRepository:
                 if did:
                     self._cached_inv_by_id.setdefault(did, []).append(inv)
         return self._cached_inv_by_id
-
-    def _inv_matches_dev(self, inv: dict, pm: dict) -> bool:
-        src = inv.get("sources") or {}
-        for portal in ("rp", "oto", "to"):
-            if not pm.get(portal) or not src.get(portal):
-                continue
-            pm_p = pm[portal]
-            src_p = src[portal]
-            if pm_p.get("_inferred"): return True
-            if portal == "rp":
-                if str(pm_p.get("id", "")) == str(src_p.get("vendor_id", "")) and pm_p.get("id"): return True
-            elif portal == "oto":
-                pm_aids = {str(a) for a in (pm_p.get("agency_ids") or [pm_p.get("agency_id", "")]) if a}
-                if str(src_p.get("agency_id", "")) in pm_aids and src_p.get("agency_id"): return True
-            elif portal == "to":
-                pm_id = str(pm_p.get("id") or pm_p.get("slug", "") or pm_p.get("agency_id", ""))
-                src_id = str(src_p.get("developer_id") or "")
-                if (pm_id == src_id and pm_id) or (not pm_id and not src_id): return True
-        return False
