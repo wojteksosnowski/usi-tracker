@@ -105,3 +105,19 @@ def test_legacy_records_whose_source_id_is_the_vendor_id_still_resolve(dm, isola
     assert loader._resolve_usi_dev_id(legacy) == "DEV-RP"
     assert loader._resolve_usi_dev_id(own) is None
     assert loader._resolve_usi_dev_id({"sources": {"rp": {"id": "3797"}}}) is None   # unknown own id -> never guess
+
+
+def test_own_offer_is_taken_from_the_file_name_as_in_real_records(dm, isolated_runtime):
+    """Real records have usi_inv_id 'INV-29665' (no portal id in it); the offer id is in usi_<portal>_<id>.json."""
+    from python_worker.investment_index import _resolve_usi_dev_id_for_raw
+    from python_worker.services.developer_id_resolution import own_offer_id
+
+    assert own_offer_id("INV-29665", "usi_rp_19290.json") == ("rp", "19290")
+    assert own_offer_id("INV-29665", "usi_oto_4BnHj.json") == ("oto", "4BnHj")
+    assert own_offer_id("rp_19290") == ("rp", "19290") and own_offer_id("INV-29665") is None
+
+    base = isolated_runtime["public"].parent
+    legacy = {"usi_inv_id": "INV-1", "sources": {"rp": {"id": "3797"}}}      # offer 19290 carries the vendor id 3797
+    assert _resolve_usi_dev_id_for_raw(legacy, base, file_name="usi_rp_19290.json") == "DEV-RP"
+    assert _resolve_usi_dev_id_for_raw(legacy, base, file_name="usi_rp_3797.json") is None   # id equals own offer
+    assert _resolve_usi_dev_id_for_raw(legacy, base) is None                                   # own offer unknown

@@ -125,7 +125,7 @@ class InvestmentLoaderService:
             merged_from, master_usi_inv_id = self._repo.get_master_data(master_id, inv_dir)
         return master_id, merged_from, master_usi_inv_id
 
-    def _resolve_usi_dev_id(self, usi_data: Dict) -> Optional[str]:
+    def _resolve_usi_dev_id(self, usi_data: Dict, file_name: Optional[str] = None) -> Optional[str]:
         """Resolves the developer's USI ID by matching portal identifiers against the developer index."""
         if usi_data.get("usi_dev_id"):
             return usi_data.get("usi_dev_id")
@@ -136,7 +136,7 @@ class InvestmentLoaderService:
 
         from python_worker.services.developer_id_resolution import resolve_usi_dev_id
         return resolve_usi_dev_id(usi_data.get("sources"), self._dev_manager.find_developer_by_id,
-                                  usi_inv_id=usi_data.get("usi_inv_id"))
+                                  usi_inv_id=usi_data.get("usi_inv_id"), file_name=file_name)
 
     def load_investment(
         self,
@@ -226,7 +226,7 @@ class InvestmentLoaderService:
                             break
 
             if not usi.get("usi_dev_id"):
-                usi["usi_dev_id"] = self._resolve_usi_dev_id(usi)
+                usi["usi_dev_id"] = self._resolve_usi_dev_id(usi, Path(usi_file).name if usi_file else None)
         except Exception as e:
             logger.error(f"load_investment: JSON error in {usi_file}: {e}")
             return None

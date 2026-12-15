@@ -9,6 +9,57 @@ def pytest_configure(config):
     # Initial state: no non-live tests have failed
     config.failed_non_live = False
 
+
+# --- Guard: tests must never write into the real data tree (Public/USIdata is not ours to touch) -------------
+_REAL_DATA_DIR = None
+_SESSION_START = 0.0
+
+
+def pytest_sessionstart(session):
+    import time
+    global _REAL_DATA_DIR, _SESSION_START
+    from python_worker import config as app_config
+    _REAL_DATA_DIR, _SESSION_START = Path(app_config.USI_DATA_DIR), time.time()
+
+
+def _changed_real_files():
+    out = []
+    for root, _dirs, files in os.walk(_REAL_DATA_DIR):
+        for name in files:
+            if name == ".DS_Store":
+                continue
+            p = os.path.join(root, name)
+            try:
+                if os.stat(p).st_mtime >= _SESSION_START:
+                    out.append(p)
+            except OSError:
+                pass
+    return out
+
+
+@pytest.fixture(autouse=True)
+def _never_default_to_real_data(tmp_path, monkeypatch):
+    """Call-time users of python_worker.config (logger_utils, ...) must not fall back to the real data tree.
+
+    Points the data dirs at directories that do not exist; tests that need data use isolated_runtime (which
+    overrides these) or pass explicit tmp_path directories to the objects under test.
+    """
+    from python_worker import config as app_config
+    blocked = tmp_path / "_no_real_data"
+    for name, sub in (("USI_DATA_DIR", "USIdata"), ("PUBLIC_USI_DIR", "USI"), ("USI_DEV_DIR", "USIdev")):
+        monkeypatch.setattr(app_config, name, blocked / sub, raising=False)
+    monkeypatch.setattr(app_config, "COUNTERS_PATH", blocked / "usi_counters.json", raising=False)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if os.getenv("USI_ALLOW_REAL_DATA_CHANGES") == "1" or _REAL_DATA_DIR is None or not _REAL_DATA_DIR.is_dir():
+        return
+    changed = _changed_real_files()
+    if changed:
+        print(f"\n!! TESTS TOUCHED REAL DATA under {_REAL_DATA_DIR} ({len(changed)} files), e.g.:", *changed[:8], sep="\n   ")
+        print("   (set USI_ALLOW_REAL_DATA_CHANGES=1 only if the UI/crawler was running during this session)")
+        session.exitstatus = 1
+
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     """Tracks if any non-live test fails."""

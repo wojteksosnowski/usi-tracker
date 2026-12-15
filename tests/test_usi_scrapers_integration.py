@@ -6,12 +6,16 @@ import pytest
 from usi_scrapers.manager import TechnicalDataManager
 from usi_scrapers.models import ScraperConfig
 
-from python_worker.config import USI_DATA_DIR, get_scraper_config
+from python_worker import config as app_config
+from python_worker.config import get_scraper_config
 
 
-def test_tracker_config_points_the_library_at_the_tracker_public_dir():
+def test_tracker_config_points_the_library_at_the_tracker_public_dir(tmp_path, monkeypatch):
+    data_dir = tmp_path / "Public" / "USIdata"
+    data_dir.mkdir(parents=True)
+    monkeypatch.setattr(app_config, "USI_DATA_DIR", data_dir)
     config = get_scraper_config()
-    assert Path(config.public_dir) == Path(USI_DATA_DIR).parent
+    assert Path(config.public_dir) == tmp_path / "Public"                      # library works on the tracker's Public/
     assert TechnicalDataManager(config).resolver is not None
 
 

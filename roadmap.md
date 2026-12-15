@@ -46,9 +46,16 @@ obsługa błędów, testy). Poniżej to, co zostało. Szczegóły historyczne: `
 Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), indeks deweloperów w jednym module
 (`developer_index`, w tym `get_shared_developer_index`), ścieżka i prefiks mastera w `config`, usunięte martwe
 `MatchingService`, `_inv_matches_dev`, `find_by_portal_id`, legacy `InvestmentGroupService` + `POST /investments/group-records`.
-- [ ] **Dane: 18 inwestycji z osieroconym `usi_dev_id`** (wskazuje dewelopera, którego nie ma w `USIdev`, np. `DEV-41721`,
-      `DEV-41748`, `DEV-41821`, `DEV-41919`, `DEV-42241`), a `vendor_id`/`agency_id` z `sources` wskazuje istniejącego
-      dewelopera. Naprawa = przeliczyć `usi_dev_id` z `sources` (skan całej bazy, wypisać zmiany, dopiero potem zapis).
+- [ ] **Dane: osierocone `usi_dev_id` (wymaga Twojej zgody na zapis w `USIdata`).** Niezależny skan plików `USIdev`:
+      878 rekordów (572 różne id) ma `usi_dev_id`, którego nie ma w żadnym pliku dewelopera. Zrobione (za zgodą): 18 plików
+      z hashowym id Otodom (kopia: `../usi-tracker-archive/usidata-orphan-dev-fix-*`, manifest w środku). Ich starsze
+      rodzeństwo (numeryczne id Otodom, ten sam `usi_inv_id`) nadal wskazuje osierocone id i to je czyta indeks.
+      Suchy przebieg dla całej reszty (id dewelopera z `developer_id` w `raw_*.json` obok rekordu, wyszukanie po ID):
+      - **447** do naprawy, id z raw wskazuje istniejącego dewelopera i slug się zgadza: `../usi-tracker-archive/usidata-dangling-dev-plan/plan-447-apply.json`
+      - **386** deweloper o tym id portalu nie istnieje w `USIdev` (trzeba go zarejestrować, nie przepiąć)
+      - **7** id z raw wskazuje dewelopera o innym slugu (ocena ręczna), **13** raw bez id dewelopera, **25** brak raw
+      - lista niezastosowanych (431): `.../hold-431-not-applied.json`
+      Zastosowanie planu = zmiana jednego pola `usi_dev_id` w 447 plikach + jeden zapis `_index.json` (po kopii zapasowej obu).
 - [ ] **Dane: 4 pliki legacy `master_IM-*.json`** w `USIdata/` (stary format po usuniętym `InvestmentGroupService`);
       aplikacja ich nie czyta (prawdziwe mastery: `USImaster/inv_master_*.json`, 829). Sprawdzić, czy wskazują grupy
       nieobecne w `USImaster/`, i zdecydować: przenieść do nowego formatu albo usunąć.
@@ -59,6 +66,15 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
       wstrzykiwanie zależności zamiast fasady.
 - [ ] `developer_merge_manager` i `investment_merger` (scalanie deweloperów vs inwestycji) to różne domeny, nie duplikaty;
       wspólne tylko wzorce zapisu i logów. Nie scalać.
+
+## Testy a prawdziwe dane
+- [x] Strażnik w `tests/conftest.py`: sesja kończy się błędem, jeśli jakikolwiek plik w prawdziwym `USIdata` zmieni się podczas
+      testów (wyłączenie: `USI_ALLOW_REAL_DATA_CHANGES=1`, gdy w tle działa UI/crawler). Konfiguracja katalogów jest domyślnie
+      przekierowana poza prawdziwe dane.
+- [ ] W `USIdata/test-dev/` leżą od 3 czerwca 2026 logi z wcześniejszych przebiegów testów (`dev_log.txt`,
+      `test-inv/processing_log_test-inv.txt`); bez rekordów i bez wpisu w indeksie. Nie usuwane. Do skasowania po Twojej decyzji.
+- [ ] `DeveloperRepository` loguje `Failed to enrich developer DEV-… maximum recursion depth exceeded` dla kilku deweloperów
+      (m.in. DEV-41970, DEV-26904, DEV-42908) — pętla w wzbogacaniu danymi mastera; do zbadania.
 
 ## Skrypty i narzędzia
 - [ ] `scripts/audit_*.py`, `check_external_images.py`, `verify_local_images.py`, `verify_missing_status.py`:

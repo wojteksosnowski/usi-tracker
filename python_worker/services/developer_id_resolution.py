@@ -17,10 +17,14 @@ def clean_portal_id(portal: str, pid) -> str:
     return re.sub(r"^ID", "", cid) if portal == "oto" else cid
 
 
-def own_offer_id(usi_inv_id: Optional[str]) -> Optional[Tuple[str, str]]:
-    """('rp', '19290') for 'rp_19290': the portal and id of the record's own offer."""
-    portal, sep, pid = str(usi_inv_id or "").partition("_")
-    return (portal, clean_portal_id(portal, pid)) if sep and pid else None
+def own_offer_id(usi_inv_id: Optional[str] = None, file_name: Optional[str] = None) -> Optional[Tuple[str, str]]:
+    """(portal, id) of the record's own offer, e.g. ('rp', '19290'), or None when it cannot be told.
+
+    Stored records are named usi_<portal>_<id>.json while their usi_inv_id is an INV-xxxxx number, so the file
+    name is the reliable source; a usi_inv_id of the form '<portal>_<id>' is accepted too.
+    """
+    m = re.match(r"^usi_([a-z]+)_(.+)\.json$", str(file_name or "")) or re.match(r"^(rp|oto|to)_(.+)$", str(usi_inv_id or ""))
+    return (m.group(1), clean_portal_id(m.group(1), m.group(2))) if m else None
 
 
 def developer_portal_ids(sources: Optional[dict], own_offer: Optional[Tuple[str, str]] = None) -> Iterator[Tuple[str, str]]:
@@ -48,14 +52,16 @@ def resolve_usi_dev_id(
     find_developer: Callable[[str, str], Optional[dict]],
     dev_id_map: Optional[Dict[Tuple[str, str], str]] = None,
     usi_inv_id: Optional[str] = None,
+    file_name: Optional[str] = None,
 ) -> Optional[str]:
     """Returns the usi_dev_id owning these sources, or None.
 
     dev_id_map: optional {(portal, cleaned id): usi_dev_id} prebuilt for bulk work (index rebuild), checked first.
-    usi_inv_id: the record's own id ('rp_19290'); enables the legacy `sources.<portal>.id` fallback.
+    usi_inv_id / file_name: identify the record's own offer ('rp_19290' / 'usi_rp_19290.json'); they enable the
+    legacy `sources.<portal>.id` fallback.
     find_developer(portal, id): fallback lookup returning a developer record (e.g. DeveloperManager.find_developer_by_id).
     """
-    ids = list(developer_portal_ids(sources, own_offer_id(usi_inv_id)))
+    ids = list(developer_portal_ids(sources, own_offer_id(usi_inv_id, file_name)))
     if dev_id_map:
         for key in ids:
             if key in dev_id_map:

@@ -13,7 +13,7 @@ LAT_BOUND_THRESHOLD = 0.06
 LON_BOUND_THRESHOLD = 0.1
 
 
-def _resolve_usi_dev_id_for_raw(raw: dict, base_path: Path, dev_id_map: dict = None) -> Optional[str]:
+def _resolve_usi_dev_id_for_raw(raw: dict, base_path: Path, dev_id_map: dict = None, file_name: str = None) -> Optional[str]:
     """Owning developer of an investment record; see services.developer_id_resolution for the rule."""
     from python_worker.services.developer_id_resolution import resolve_usi_dev_id
 
@@ -31,7 +31,7 @@ def _resolve_usi_dev_id_for_raw(raw: dict, base_path: Path, dev_id_map: dict = N
             logger.debug(f"Failed fallback developer resolution: {e}")
             return None
 
-    return resolve_usi_dev_id(sources, find_developer, dev_id_map, raw.get("usi_inv_id"))
+    return resolve_usi_dev_id(sources, find_developer, dev_id_map, raw.get("usi_inv_id"), file_name)
 
 def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: dict = None) -> Optional[dict]:
     """
@@ -45,7 +45,7 @@ def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: 
 
     usi_dev_id = raw.get("usi_dev_id")
     if not usi_dev_id:
-        usi_dev_id = _resolve_usi_dev_id_for_raw(raw, base_path, dev_id_map)
+        usi_dev_id = _resolve_usi_dev_id_for_raw(raw, base_path, dev_id_map, Path(file_path).name)
         if usi_dev_id:
             raw["usi_dev_id"] = usi_dev_id
             from python_worker.utils import write_json_atomically
