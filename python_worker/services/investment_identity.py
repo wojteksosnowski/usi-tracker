@@ -13,11 +13,11 @@ class InvestmentIdentityResolver:
     
     ARCHITECTURAL MANDATE: ID-ONLY PRIORITY.
     """
-    def __init__(self, data_dir: Path | str, public_usi_dir: Path | str = None):
+    def __init__(self, data_dir: Path | str, public_usi_dir: Path | str = None, tech_manager=None):
         self.data_dir = Path(data_dir) if isinstance(data_dir, str) else data_dir
         # Pobieranie poprawnego katalogu bazowego zamiast nawigacji relatywnej parent.parent
         self.public_usi_dir = Path(public_usi_dir) if public_usi_dir else Path(PUBLIC_USI_DIR)
-        self._tech_manager = None
+        self._tech_manager = tech_manager  # None -> shared manager resolved lazily
 
     @property
     def tech_manager(self):

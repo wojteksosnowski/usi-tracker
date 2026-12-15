@@ -1,78 +1,47 @@
-import pytest
+"""ID-only rule: an investment is never attached to a developer by its textual name."""
+import json
 from pathlib import Path
-from python_worker.services.investment_service import InvestmentService
 
-def test_registration_must_fail_to_unknown_folder_when_id_matching_is_absent(tmp_path, monkeypatch):
-    """
-    Wymusza przestrzeganie zasady ID-only. Jeśli system spróbuje heurystycznie 
-    dopasować dewelopera po nazwie tekstowej, zamiast wrzucić do 'unknown', test ma spaść.
-    """
-    public_dir = tmp_path / "Public"
-    data_dir = public_dir / "USIdata"
-    data_dir.mkdir(parents=True)
-    
-    import python_worker.config as config
-    monkeypatch.setattr(config, "USI_DATA_DIR", data_dir)
-    monkeypatch.setattr(config, "DROPBOX_PATH", tmp_path)
-    monkeypatch.setattr(config, "PUBLIC_USI_DIR", public_dir / "USI")
-    config._cached_tech_manager = None
-    config._cached_config = None
-    
-    import python_worker.investment_index as idx_mod
-    idx_mod._index = None
-    idx_mod._slug_map = None
-    idx_mod._is_rebuilding = False
-    
-    import python_worker.services.scraper_gateway as gw_mod
-    gw_mod._shared_scraper_gateway = None
+RAW_RP = Path(__file__).resolve().parent.parent / "packages" / "usi-scrapers" / "reference" / "usimaster" / \
+    "raw_rp_apartamenty-marina-rogowo-gryficki-rogowo.json"
+
+
+def test_registration_goes_to_unknown_folder_when_id_matching_is_absent(isolated_runtime, monkeypatch):
+    data_dir = isolated_runtime["data_dir"]
+
     from python_worker.services.scraper_gateway import ScraperGateway
-    
-    def fake_refresh(*args, **kwargs):
-        # Symulujemy pomyślne pobranie payloadu, żeby przejść do logiki mapowania ścieżki
-        import json
-        inv_dir = data_dir / "unknown" / "inv-99999"
-    # Zamieniamy metody tak, by w ogóle nie dotykać biblioteki usi_scrapers
-    from python_worker.services.investment_sync import InvestmentSyncService
-    
-    def fake_fetch(*args, **kwargs):
-        # Symulacja zwróconych danych unified (zminimalizowanych)
-        unified = {
-            "usi_inv_id": "rp_99999",
-            "name": "Apartamenty Widmo",
-            "developer_slug": "widmo-dev",
-            "investment_slug": "widmo-inv",
-            "sources": {"rp": {"id": "99999"}},
-        }
-        return unified, "RynekPierwotny", None
+    from python_worker.services.investment_service import InvestmentService
 
-    monkeypatch.setattr(InvestmentSyncService, "_fetch_and_transform_portal_data", fake_fetch)
-    
-    def fake_ingest(*args, **kwargs):
-        return {
-            "id": 99999,
-            "name": "Apartamenty Widmo",
-            "url": "https://rynekpierwotny.pl/oferty/widmo-dev/apartamenty-widmo-99999/",
-            "developer_name": "Istniejący Tekstowo Deweloper S.A.",
-            "vendor_id": 88888,
-            "raw_details": {"id": 99999, "name": "Apartamenty Widmo"}
-        }
-    monkeypatch.setattr(ScraperGateway, "ingest_investment_by_url", fake_ingest)
-    
+    raw = json.loads(RAW_RP.read_text(encoding="utf-8"))
+    for key in ("main_image", "gallery", "_raw_gallery", "image_urls"):   # keep the pipeline offline: no downloads
+        raw.pop(key, None)
+    raw_id = str(raw["id"])                                  # oracle comes from the raw file itself
+    url = f"https://rynekpierwotny.pl/oferty/widmo-dev/apartamenty-widmo-{raw_id}/"
+
+    # Only the vendor boundary is replaced. Like the real library it saves the raw record where the
+    # library resolves an unmapped developer (unknown/) and returns the raw payload.
+    inv_dir = data_dir / "unknown" / f"inv-{raw_id}"
+
+    def vendor_ingest(self, portal, u):
+        inv_dir.mkdir(parents=True, exist_ok=True)
+        (inv_dir / f"raw_rp_{raw_id}.json").write_text(json.dumps(raw), encoding="utf-8")
+        return {"id": raw["id"], "url": url, "raw_details": raw}
+
+    monkeypatch.setattr(ScraperGateway, "ingest_investment_by_url", vendor_ingest)
+
     service = InvestmentService(data_dir=data_dir)
-    
-    # Symulujemy payload inwestycji z nazwą dewelopera, którego nie ma w bazie ID portalu
-    payload = {
-        "id": "99999",
-        "name": "Apartamenty Widmo",
-        "url": "https://rynekpierwotny.pl/oferty/widmo-dev/apartamenty-widmo-99999/",
-        "developer_name": "Istniejący Tekstowo Deweloper S.A.", # Nazwa jest, ale brak mapowania ID
-        "vendor_id": 88888
-    }
-    
-    # Wywołujemy rejestrację inwestycji
-    result = service.register_investment(portal="rp", payload=payload)
-    
-    # Oczekujemy, że rejestracja rzuci wyjątek lub przypisze inwestycję do folderu 'unknown'
-    # Weryfikujemy sztywny kontrakt biznesowy: brak dopasowania ID = folder "unknown"
+    result = service.register_investment(portal="rp", payload={
+        "id": raw_id, "name": raw["name"], "url": url,
+        "developer_name": "Istniejący Tekstowo Deweloper S.A.",   # a name exists, but no portal-ID mapping
+        "vendor_id": 88888,
+    })
+
     assert result["ok"] is True, f"Rejestracja zwróciła błąd: {result.get('error')}"
-    assert "unknown/" in result["slug"], "ZŁAMANIE ARCHITEKTURY: Inwestycja została przypisana do dewelopera na podstawie nazwy tekstowej, a nie twardego ID portalowego!"
+    assert result["usi_inv_id"] == f"rp_{raw_id}"
+    assert result["slug"].startswith("unknown/"), (
+        "ZŁAMANIE ARCHITEKTURY: inwestycja przypisana do dewelopera po nazwie tekstowej, a nie po ID portalowym")
+    saved = json.loads((inv_dir / f"usi_rp_{raw_id}.json").read_text(encoding="utf-8"))
+    assert saved["usi_inv_id"] == f"rp_{raw_id}"
+    assert saved["name"] == raw["name"]
+    dev_by_name = [d.name for d in data_dir.iterdir() if d.is_dir() and "tekstowo" in d.name]
+    assert dev_by_name == [], f"folder utworzony po nazwie dewelopera: {dev_by_name}"

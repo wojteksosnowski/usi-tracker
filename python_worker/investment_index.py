@@ -172,9 +172,12 @@ class InvestmentIndex:
             return cls._instance
 
     def __init__(self, data_dir: Path | str = None, public_usi_dir: Path | str = None):
-        if self._initialized:
+        # _constructing: re-entrant call while this singleton is still being built (rebuild ->
+        # DeveloperManager -> get_investment_index()). Return the half-built instance instead of recursing.
+        if self._initialized or getattr(self, "_constructing", False):
             return
-            
+        self._constructing = True
+
         from python_worker.config import USI_DATA_DIR, PUBLIC_USI_DIR
         self.data_dir = Path(data_dir or USI_DATA_DIR)
         self.public_usi_dir = Path(public_usi_dir or PUBLIC_USI_DIR)
@@ -192,7 +195,10 @@ class InvestmentIndex:
         self._on_change_callbacks = []
         self._mtime = 0
         
-        self.load_or_rebuild()
+        try:
+            self.load_or_rebuild()
+        finally:
+            self._constructing = False
         self._initialized = True
 
     def get_near_coordinates(

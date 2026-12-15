@@ -46,7 +46,7 @@ class InvestmentRepository:
                 raise ValueError(f"Błąd walidacji schematu: brakuje wymaganego pola '{key}'")
                 
         target_file = anchor_path or self._get_anchor_path(system_id)
-        write_json_atomically(target_file, data)
+        write_json_atomically(target_file, data, strict=True)
 
     def get_ratings(self, system_id: str) -> dict:
         """Gets ratings for the investment."""
@@ -83,7 +83,7 @@ class InvestmentRepository:
                 logger.error(f"Cannot determine meta filename for {system_id}")
                 return
                 
-        write_json_atomically(meta_file, ratings_data)
+        write_json_atomically(meta_file, ratings_data, strict=True)
 
     def get_poi_data(self, system_id: str) -> dict | None:
         """Gets the reports_poi.json file data."""
@@ -101,7 +101,7 @@ class InvestmentRepository:
         """Saves the reports_poi.json file data."""
         target_dir = self._get_dir_from_system_id(system_id)
         poi_file = target_dir / "reports_poi.json"
-        write_json_atomically(poi_file, poi_data)
+        write_json_atomically(poi_file, poi_data, strict=True)
 
     def mark_as_deleted(self, system_id: str, deleted_items: list[str]):
         """Saves the deleted properties list."""
@@ -110,7 +110,7 @@ class InvestmentRepository:
         deletion_file = target_dir / "deletion_list.json"
         from datetime import datetime
         data = {"paths": deleted_items, "updated_at": datetime.now().isoformat()}
-        write_json_atomically(deletion_file, data)
+        write_json_atomically(deletion_file, data, strict=True)
 
     def get_deleted_items(self, system_id: str) -> list[str]:
         """Gets the list of manually deleted property IDs."""

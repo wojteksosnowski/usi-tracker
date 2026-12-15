@@ -35,3 +35,30 @@ def pytest_collection_modifyitems(items):
         else:
             other_items.append(item)
     items[:] = other_items + live_items
+
+
+@pytest.fixture
+def isolated_runtime(tmp_path, monkeypatch):
+    """Real, empty Public/ tree in tmp_path with fresh process-wide singletons (config, index, gateway).
+
+    monkeypatch restores the previous singletons afterwards, so nothing leaks into other tests
+    and nothing touches the developer's real Public/.
+    """
+    public = tmp_path / "Public"
+    data_dir = public / "USIdata"
+    data_dir.mkdir(parents=True)
+
+    import python_worker.config as config
+    import python_worker.developer_indexer as dev_idx_mod
+    import python_worker.investment_index as idx_mod
+
+    monkeypatch.setattr(config, "USI_DATA_DIR", data_dir)
+    monkeypatch.setattr(config, "DROPBOX_PATH", tmp_path)
+    monkeypatch.setattr(config, "PUBLIC_USI_DIR", public / "USI")
+    monkeypatch.setattr(config, "USI_DEV_DIR", public / "USIdev")
+    for name in ("_cached_tech_manager", "_cached_config", "_cached_fetcher", "_cached_gateway", "_cached_repo"):
+        monkeypatch.setattr(config, name, None)
+    monkeypatch.setattr(idx_mod.InvestmentIndex, "_instance", None)
+    monkeypatch.setattr(dev_idx_mod, "_global_identifiers_cache", None)
+    monkeypatch.setattr(dev_idx_mod, "_shared_index_instance", None)
+    return {"public": public, "data_dir": data_dir, "usi_dir": public / "USI"}

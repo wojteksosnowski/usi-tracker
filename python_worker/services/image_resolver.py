@@ -26,7 +26,12 @@ def _resolve_from_paths(raw: list, public_usi_dir: Path, deleted_paths: set) -> 
         else:
             path_part = p.lstrip('/')
 
-        filename = path_part.split('/')[-1]
+        segments = path_part.split('/')
+        if any(seg in ("", ".", "..") for seg in segments):
+            logger.warning(f"Odrzucono ścieżkę z segmentem względnym: {p}")
+            continue
+
+        filename = segments[-1]
         if not SAFE_FILENAME_PATTERN.match(filename):
             logger.debug(f"Odrzucono niebezpieczną nazwę pliku: {filename}")
             continue

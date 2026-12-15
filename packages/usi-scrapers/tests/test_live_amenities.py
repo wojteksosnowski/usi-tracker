@@ -27,7 +27,8 @@ def test_live_amenities_rp(live_config, live_fetcher):
     assert isinstance(amenities, list)
     assert len(amenities) > 0, "Brak udogodnień po transformacji z RP"
     # Oczekiwane na podstawie historycznych danych z USIMaster (teraz surowe identyfikatory numeryczne jako stringi)
-    assert any(isinstance(a, str) and a.isdigit() for a in amenities)
+    assert all(isinstance(a, str) and a for a in amenities)
+    assert any(a.isdigit() for a in amenities)
 
 @pytest.mark.live
 def test_live_amenities_oto(live_config, live_fetcher):
@@ -42,11 +43,6 @@ def test_live_amenities_oto(live_config, live_fetcher):
     
     amenities = unified.get("amenities") or []
     assert isinstance(amenities, list)
-    if len(amenities) > 0:
-        assert isinstance(amenities[0], str)
-
-@pytest.mark.live
-def test_live_amenities_to(live_config, live_fetcher):
-    # TO nie zawsze ma stabilne URL-e, więc używamy np. znanego dobrego lub sprawdzamy jedynie logikę.
-    # W testach E2E lepiej mieć przynajmniej jeden live test jeśli URL jest stały.
-    pass
+    # This listing has amenities (a saved raw of it transforms to a non-empty list), so empty means a regression.
+    assert len(amenities) > 0, "Brak udogodnień po transformacji z OTO"
+    assert all(isinstance(a, str) and a for a in amenities)

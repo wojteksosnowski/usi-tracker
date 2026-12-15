@@ -81,7 +81,7 @@ class DeveloperRepository:
 
     def _save_dev_master(self, master: dict, master_slug: str) -> None:
         path = self._dev_master_path(master["dev_master_id"], master_slug)
-        write_json_atomically(path, master)
+        write_json_atomically(path, master, strict=True)
         
         from python_worker import developer_index
         developer_index.upsert_master(self.dev_dir, master, master_slug)
@@ -281,7 +281,7 @@ class DeveloperRepository:
             portal_id = p_data.get("id") or p_data.get("agency_id") or "unknown"
         
         file_path = subdir / f"usi_dev_{portal}_{portal_id}.json"
-        write_json_atomically(file_path, developer_data)
+        write_json_atomically(file_path, developer_data, strict=True)
 
         # Clean up any files with the same USI ID but different portal/portal_id in the same directory
         # (Since we just saved the authoritative record for this portal)
