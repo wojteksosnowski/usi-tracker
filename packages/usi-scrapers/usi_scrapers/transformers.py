@@ -118,6 +118,8 @@ def _rp_gallery_to_flat_list(value: Any) -> list[str]:
     main_img = extract_best_url(value.get("main_image", {}))
     if main_img:
         images.append(main_img)
+    elif isinstance(value.get("main_image_url"), str) and value["main_image_url"].startswith("http"):
+        images.append(value["main_image_url"])
 
     # try gallery or _raw_gallery
     gallery = value.get("gallery")
@@ -133,6 +135,10 @@ def _rp_gallery_to_flat_list(value: Any) -> list[str]:
             img_url = extract_best_url(img_obj)
             if img_url and img_url not in images:
                 images.append(img_url)
+
+    # legacy flat list saved by older scraper versions
+    if not images and isinstance(value.get("image_urls"), list):
+        images.extend(u for u in value["image_urls"] if isinstance(u, str) and u not in images)
 
     return images
 

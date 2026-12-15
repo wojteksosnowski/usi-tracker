@@ -86,7 +86,7 @@
           "transform": "rp_extract_amenities"
         },
         "image_urls": {
-          "path": "_raw_gallery.gallery",
+          "path": ".",
           "transform": "rp_gallery_to_flat_list"
         }
       },
@@ -204,7 +204,7 @@
         "delivery_fallback_year": "ad.investmentEstimatedDelivery.year|raw_details.delivery_year",
         "free_from": "props.pageProps.ad.paginatedUnits.items[*].characteristics[key=free_from].value|ad.paginatedUnits.items[*].characteristics[key=free_from].value",
         "images": {
-          "path": "ad.images|raw_details.image_urls|searchAds.items[0].images",
+          "path": "props.pageProps.ad.images|ad.images|images|raw_details.image_urls|searchAds.items[0].images",
           "transform": "oto_gallery_to_flat_list"
         },
         "url": "props.pageProps.ad.url|ad.url|url|searchAds.items[0].url",
@@ -313,7 +313,7 @@
           "transform": "to_float"
         },
         "image_urls": {
-          "path": "props.pageProps.ad.images|ad.images|raw_details.image_urls|searchAds.items[0].images",
+          "path": "props.pageProps.ad.images|ad.images|images|raw_details.image_urls|searchAds.items[0].images",
           "transform": "oto_gallery_to_flat_list"
         }
       },

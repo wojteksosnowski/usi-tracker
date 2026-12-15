@@ -14,12 +14,8 @@ SCRAPERAPI_KEY = os.getenv("SCRAPERAPI_KEY")
 SCRAPERAPI_LIMIT = 1000
 USAGE_STATS_PATH = Path(__file__).parent / "data" / "usage.json"
 
-# Add usi-scrapers and usi-crawlers to path if not already there
-LIB_PATH = str(_BASE_DIR.parent / "usi-scrapers")
-CRAWLERS_PATH = str(_BASE_DIR.parent / "usi-crawlers")
-for p in [LIB_PATH, CRAWLERS_PATH]:
-    if os.path.exists(p) and p not in sys.path:
-        sys.path.insert(0, p)
+# usi-scrapers is vendored in packages/usi-scrapers and installed editable into the venv.
+# Do NOT prepend ../usi-scrapers to sys.path: it shadows the vendored copy (stale image fixes).
 DROPBOX_PATH = Path(os.getenv("DROPBOX_PATH", str(_BASE_DIR)))
 
 # Paths for Public/USIdata and Public/USI

@@ -92,7 +92,7 @@ class Merger:
         }
 
         # Agregacja unikalnych adresów URL zdjęć i ujednoliconych udogodnień
-        all_image_urls = set(result["image_urls"])
+        all_image_urls = dict.fromkeys(result["image_urls"])  # ordered set: cover image stays first
         all_labels = set()
         all_codes = set()
 
@@ -125,10 +125,12 @@ class Merger:
                             result[section][field] = value
 
             # Zbieranie kolekcji
-            if isinstance(portal_data.get("image_urls"), list):
-                all_image_urls.update(portal_data["image_urls"])
-            if isinstance(portal_data.get("gallery"), list):
-                all_image_urls.update(portal_data["gallery"])
+            main_img = portal_data.get("main_image_url")
+            if isinstance(main_img, str) and main_img:
+                all_image_urls.setdefault(main_img)
+            for _key in ("image_urls", "gallery"):
+                if isinstance(portal_data.get(_key), list):
+                    all_image_urls.update(dict.fromkeys(u for u in portal_data[_key] if isinstance(u, str) and u))
             
             amen = portal_data.get("amenities") or {}
             if isinstance(amen, list):
@@ -178,7 +180,7 @@ class Merger:
             elif isinstance(ex_amen, dict) and ex_amen.get("labels"):
                 all_labels.update(ex_amen["labels"])
         # Zapisanie kolekcji
-        result["image_urls"] = sorted(list(all_image_urls))
+        result["image_urls"] = list(all_image_urls)
         # Case-insensitive deduplication of labels, prioritizing standard/lowercase and filtering digits
         deduped_labels = {}
         for lbl in all_labels:

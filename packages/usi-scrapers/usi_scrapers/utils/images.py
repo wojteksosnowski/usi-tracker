@@ -129,6 +129,24 @@ def download_developer_logo(url: str, target_dir: Path, portal_prefix: str = "ra
         return ""
 
 
+def _scale(url: str) -> int:
+    m = re.search(r"scale_(\d+)", url)
+    return int(m.group(1)) if m else 0
+
+
+def dedupe_variants(urls: list[str]) -> list[str]:
+    """Order-preserving dedupe by target filename; when the same image is offered in several
+    resolutions (e.g. tabelaofert quality_80,scale_866 / scale_1300) keep the largest one."""
+    best: dict[str, str] = {}
+    for u in urls:
+        if not u or not u.strip():
+            continue
+        key = clean_filename(u)
+        if key not in best or _scale(u) > _scale(best[key]):
+            best[key] = u
+    return list(best.values())
+
+
 def save_images(urls: list[str], target_dir: Path, config: ScraperConfig) -> list[str]:
     """
     Downloads and saves a list of images.
@@ -136,7 +154,7 @@ def save_images(urls: list[str], target_dir: Path, config: ScraperConfig) -> lis
     """
     saved_filenames = []
     skipped_count = 0
-    unique_urls = [u for u in set(urls) if u and u.strip()]
+    unique_urls = dedupe_variants(urls)
     
     for url in unique_urls:
         fname, was_skipped = download_image(url, target_dir, config.force_image_download)
