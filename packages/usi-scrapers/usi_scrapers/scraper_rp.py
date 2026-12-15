@@ -302,7 +302,7 @@ def scrape_rynek_pierwotny(offer_id: str, fetcher: Fetcher, url: str = None) -> 
     if gallery_data:
         gallery = gallery_data.get("gallery", [])
         for item in gallery:
-            img_url = item.get("image", {}).get("g_img_1500")
+            img_url = item.get("image_url") or item.get("image", {}).get("g_img_1500")
             if img_url:
                 gallery_urls.append(img_url)
     
