@@ -14,51 +14,24 @@ LON_BOUND_THRESHOLD = 0.1
 
 
 def _resolve_usi_dev_id_for_raw(raw: dict, base_path: Path, dev_id_map: dict = None) -> Optional[str]:
-    import re
-    sources = raw.get("sources", {})
+    """Owning developer of an investment record; see services.developer_id_resolution for the rule."""
+    from python_worker.services.developer_id_resolution import resolve_usi_dev_id
+
+    sources = raw.get("sources")
     if not sources:
         return None
 
-    def clean_id(portal, pid):
-        if not pid:
-            return ""
-        cid = str(pid).strip()
-        if portal == "oto":
-            cid = re.sub(r"^ID", "", cid)
-        return cid
+    def find_developer(portal, pid):
+        # Fallback for single updates (no prebuilt map): look the developer up on disk.
+        try:
+            from python_worker.developer_manager import DeveloperManager
+            from python_worker.config import USI_DATA_DIR
+            return DeveloperManager(Path(USI_DATA_DIR), base_path / "Public" / "USIdev").find_developer_by_id(portal, pid)
+        except Exception as e:
+            logger.debug(f"Failed fallback developer resolution: {e}")
+            return None
 
-    # 1. Sprawdź szybką mapę (głównie przy rebuildzie)
-    for portal, pdata in sources.items():
-        if not isinstance(pdata, dict):
-            continue
-        pid = pdata.get("vendor_id") or pdata.get("agency_id") or pdata.get("developer_id") or pdata.get("id")
-        if not pid:
-            continue
-        cid = clean_id(portal, pid)
-        if dev_id_map and (portal, cid) in dev_id_map:
-            return dev_id_map[(portal, cid)]
-
-    # 2. Fallback do DeveloperManager (przy pojedynczych update-ach)
-    try:
-        from python_worker.developer_manager import DeveloperManager
-        from python_worker.config import USI_DATA_DIR
-        dev_dir = base_path / "Public" / "USIdev"
-        dev_mgr = DeveloperManager(Path(USI_DATA_DIR), dev_dir)
-        
-        for portal, pdata in sources.items():
-            if not isinstance(pdata, dict):
-                continue
-            pid = pdata.get("vendor_id") or pdata.get("agency_id") or pdata.get("developer_id") or pdata.get("id")
-            if not pid:
-                continue
-            dev_record = dev_mgr.find_developer_by_id(portal, str(pid))
-            if dev_record and dev_record.get("usi_dev_id"):
-                return dev_record["usi_dev_id"]
-    except Exception as e:
-        logger.debug(f"Failed fallback developer resolution: {e}")
-
-    return None
-
+    return resolve_usi_dev_id(sources, find_developer, dev_id_map)
 
 def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: dict = None) -> Optional[dict]:
     """

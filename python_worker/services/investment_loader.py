@@ -129,21 +129,13 @@ class InvestmentLoaderService:
         """Resolves the developer's USI ID by matching portal identifiers against the developer index."""
         if usi_data.get("usi_dev_id"):
             return usi_data.get("usi_dev_id")
-            
+
         if not self._dev_manager:
             from python_worker.developer_manager import DeveloperManager
             self._dev_manager = DeveloperManager(self.data_dir, self.data_dir.parent / "USIdev")
-            
-        sources = usi_data.get("sources", {})
-        for portal, pdata in sources.items():
-            pid = pdata.get("vendor_id") or pdata.get("agency_id") or pdata.get("developer_id")
-            if not pid: 
-                continue
-            
-            dev_record = self._dev_manager.find_developer_by_id(portal, str(pid))
-            if dev_record:
-                return dev_record.get("usi_dev_id")
-        return None
+
+        from python_worker.services.developer_id_resolution import resolve_usi_dev_id
+        return resolve_usi_dev_id(usi_data.get("sources"), self._dev_manager.find_developer_by_id)
 
     def load_investment(
         self,
