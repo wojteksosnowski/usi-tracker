@@ -43,6 +43,9 @@ def download_image(url: str, target_dir: Path, force_download: bool) -> tuple[st
     Downloads image from URL and saves it to {target_dir}/{filename}.
     Returns a tuple: (filename if successful or empty string otherwise, was_skipped boolean).
     """
+    if "thumbs.propertygroup.pl" in url and "?" not in url:
+        url = f"{url}?format=auto&width=1500"
+
     filename = clean_filename(url)
     
     if not filename:

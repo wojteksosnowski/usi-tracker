@@ -214,10 +214,103 @@ def handle_request(req: Dict[str, Any], base_dir: Path = ROOT_DIR) -> Optional[D
                 )))
             if name == "check_scrapers_health":
                 return _json_response(req_id, _tool_result(check_scrapers_health()))
+            if name == "repair_investment_images":
+                return _json_response(req_id, _tool_result(repair_investment_images(
+                    args["system_id"],
+                    refresh_on_404=args.get("refresh_on_404", True),
+                    base_dir=base_dir,
+                )))
+            if name == "repair_missing_images_batch":
+                return _json_response(req_id, _tool_result(repair_missing_images_batch(
+                    limit=args.get("limit", 20),
+                    refresh_on_404=args.get("refresh_on_404", True),
+                    base_dir=base_dir,
+                )))
             return _json_error(req_id, -32601, f"Unknown tool: {name}")
         except Exception as e:
             return _json_response(req_id, _tool_result(str(e), is_error=True))
     return _json_error(req_id, -32601, f"Method not found: {method}")
+
+
+def repair_investment_images(system_id: str, refresh_on_404: bool = True, base_dir: Path | None = None) -> dict[str, Any]:
+    """Download missing images from image_urls for a given investment ID and update its JSON."""
+    from python_worker.services.investment_identity import InvestmentIdentityResolver
+    from python_worker.services.image_sync import ImageSyncService
+    from python_worker.services.scraper_gateway import ScraperGateway
+    from python_worker.utils import write_json_atomically
+
+    root = base_dir or Path(__file__).resolve().parent.parent
+    data_dir = root / "Public" / "USIdata"
+    public_usi_dir = root / "Public" / "USI"
+
+    identity = InvestmentIdentityResolver(data_dir, public_usi_dir)
+    resources = identity.get_investment_resources(system_id)
+    if not resources:
+        return {"error": f"Investment {system_id} not found"}
+
+    anchor_path = resources.get("files", {}).get("anchor")
+    if not anchor_path or not anchor_path.exists():
+        return {"error": f"Anchor file missing for {system_id}"}
+
+    usi_data = json.loads(anchor_path.read_text(encoding="utf-8"))
+    all_urls = usi_data.get("image_urls") or []
+
+    if all_urls:
+        sync = ImageSyncService(ScraperGateway(), public_usi_dir)
+        new_unified = dict(usi_data)
+        sync.sync_investment_images(system_id, new_unified, all_urls, skip_images=False, usi_data=usi_data, resources=resources)
+        if new_unified.get("images_count", 0) > 0:
+            write_json_atomically(anchor_path, new_unified, indent=2)
+            return {
+                "system_id": system_id,
+                "status": "repaired",
+                "image_urls_count": len(all_urls),
+                "images_count": new_unified.get("images_count", 0),
+                "image_paths_count": len(new_unified.get("image_paths", [])),
+            }
+
+    if refresh_on_404:
+        from python_worker.services.investment_sync import InvestmentSyncService
+        from python_worker.developer_manager import DeveloperManager
+        from python_worker.investment_repository import InvestmentRepository
+
+        dm = DeveloperManager(data_dir, root / "Public" / "USIdev")
+        repo = InvestmentRepository(identity, data_dir)
+        sync_service = InvestmentSyncService(identity, data_dir, public_usi_dir, dm, repo)
+        sync_service.update_investment(system_id, skip_images=False)
+
+        refreshed = json.loads(anchor_path.read_text(encoding="utf-8"))
+        return {
+            "system_id": system_id,
+            "status": "repaired_via_refresh" if refreshed.get("images_count", 0) > 0 else "download_failed",
+            "image_urls_count": len(refreshed.get("image_urls") or []),
+            "images_count": refreshed.get("images_count", 0),
+            "image_paths_count": len(refreshed.get("image_paths") or []),
+        }
+
+    return {
+        "system_id": system_id,
+        "status": "no_urls" if not all_urls else "download_failed",
+        "image_urls_count": len(all_urls),
+        "images_count": usi_data.get("images_count", 0),
+        "image_paths_count": len(usi_data.get("image_paths") or []),
+    }
+
+
+def repair_missing_images_batch(limit: int = 20, refresh_on_404: bool = True, base_dir: Path | None = None) -> dict[str, Any]:
+    """Repair missing images for up to `limit` investments with images_count == 0."""
+    root = base_dir or Path(__file__).resolve().parent.parent
+    index_path = root / "Public" / "USIdata" / "_index.json"
+    if not index_path.exists():
+        return {"error": "_index.json not found"}
+
+    raw_index = json.loads(index_path.read_text(encoding="utf-8"))
+    entries = raw_index.get("entries", raw_index) if isinstance(raw_index, dict) else raw_index
+    targets = [e.get("usi_inv_id") or e.get("id") for e in entries if e.get("images_count", 0) == 0 and (e.get("usi_inv_id") or e.get("id"))][:limit]
+
+    results = [repair_investment_images(sid, refresh_on_404=refresh_on_404, base_dir=base_dir) for sid in targets]
+    repaired = sum(1 for r in results if r.get("images_count", 0) > 0)
+    return {"processed": len(results), "repaired": repaired, "results": results}
 
 
 def main() -> None:

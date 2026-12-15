@@ -95,3 +95,40 @@ def test_live_scrapers_api_direct(scraper_config, scraper_fetcher, portal):
         # Verify RP specifics
         assert "id" in data or "name" in data or "vendor_id" in data
         print(f"[LIVE] SUCCESS: RynekPierwotny raw file looks valid.")
+
+
+@pytest.mark.live
+def test_live_e2e_pipeline_downloads_images(tmp_path):
+    """Real E2E test (no mocks): discover 1 RP item, run InvestmentSyncService.process_batch, verify images on disk."""
+    from python_worker.services.investment_sync import InvestmentSyncService
+    from python_worker.services.investment_identity import InvestmentIdentityResolver
+    from python_worker.developer_manager import DeveloperManager
+    from python_worker.investment_repository import InvestmentRepository
+
+    data_dir = tmp_path / "Public" / "USIdata"
+    usi_dir = tmp_path / "Public" / "USI"
+    dev_dir = tmp_path / "Public" / "USIdev"
+    data_dir.mkdir(parents=True)
+    usi_dir.mkdir(parents=True)
+    dev_dir.mkdir(parents=True)
+
+    identity = InvestmentIdentityResolver(data_dir, usi_dir)
+    dm = DeveloperManager(data_dir, dev_dir)
+    repo = InvestmentRepository(identity, data_dir)
+    sync = InvestmentSyncService(identity, data_dir, usi_dir, dm, repo)
+    sync.gateway._config.public_dir = tmp_path / "Public"
+
+    items = sync.gateway.discover_investments("rp", limit=1)
+    assert items, "No RP investments discovered"
+
+    saved = sync.process_batch("rp", [items[0]])
+    assert saved == 1, f"Expected 1 saved investment, got {saved}"
+
+    usi_files = list(data_dir.rglob("usi_*.json"))
+    assert usi_files, "No usi_*.json created"
+    usi_data = json.loads(usi_files[0].read_text(encoding="utf-8"))
+    assert usi_data.get("image_urls"), "image_urls is empty"
+    assert usi_data.get("image_paths"), "image_paths is empty"
+
+    img_files = [p for p in usi_dir.rglob("*") if p.is_file() and p.stat().st_size > 0]
+    assert img_files, "No non-empty image files saved on disk"

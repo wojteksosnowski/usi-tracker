@@ -48,6 +48,8 @@ class ImageSyncService:
         if all_urls:
             logger.info(f"Synchronizing images for {system_id} ({len(all_urls)} URLs)")
             saved_filenames = self.gateway.save_images(all_urls, portal, str(item_id), target_dir=target_image_dir)
+            if not saved_filenames:
+                logger.warning(f"Image download returned 0 files for {system_id} despite {len(all_urls)} URLs")
 
             rel_dir = target_image_dir.relative_to(self.public_usi_dir)
             new_paths = [f"/Public/USI/{rel_dir}/{fname}" for fname in saved_filenames if fname]
@@ -79,3 +81,16 @@ class ImageSyncService:
                 new_unified["images_count"] = 0
 
         logger.info(f"Image sync complete for {system_id}: {new_unified['images_count']} paths resolved")
+
+        # Dodatkowa pętla weryfikująca: czy zadeklarowane image_paths fizycznie istnieją na dysku
+        if target_image_dir and new_unified.get("image_paths"):
+            verified_paths = []
+            for rel_path in new_unified["image_paths"]:
+                fname = Path(rel_path).name
+                if (target_image_dir / fname).is_file() and (target_image_dir / fname).stat().st_size > 0:
+                    verified_paths.append(rel_path)
+                else:
+                    logger.warning(f"Missing or empty image file on disk for {system_id}: {target_image_dir / fname}")
+            if len(verified_paths) != len(new_unified["image_paths"]):
+                new_unified["image_paths"] = verified_paths
+                new_unified["images_count"] = len(verified_paths)

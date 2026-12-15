@@ -6,3 +6,11 @@
 
 
 - **UI Controls Placement**: Buttons that perform actions or change view presentation (grid/list toggles, filters, back, refresh) go in the global `ActionBar`; view titles go in `NavbarTitle` (`getTitle()` in `app.jsx`). Views must not render their own `<h1>`, back buttons, or controls duplicating ActionBar. Share state through the DataBus. See `GEMINI.md` (Shell Layout Pattern).
+
+- **MCP Diagnostics & Architecture (`usi-tracker-diagnostics` & `graphify`)**:
+  - Use the local `usi-tracker-diagnostics` MCP server (`./venv/bin/python -m python_worker.mcp_server`) for runtime diagnostics (`get_index_stats`, `check_missing_images`, `inspect_investment`, `tail_logs`, `check_scrapers_health`) instead of writing ad-hoc inspection scripts.
+  - Use the `graphify` MCP server (`repository_id: "wojteksosnowski/usi-tracker"`) for architectural queries, dependency/coupling analysis (`graphify_patterns`, `graphify_rank_files`, `query_graph`) before large refactors.
+
+- **Zakaz mocków i tautologii w testach**: W nowych i modyfikowanych testach bezwzględnie zakazuje się używania `MagicMock`/`patch` do zaślepiania logiki wewnętrznej oraz pisania testów tautologicznych. Testy muszą operować na realnych strukturach danych (`tmp_path`, prawdziwe pliki JSON) lub na żywych wywołaniach (`@pytest.mark.live`).
+
+- **Globalna weryfikacja przy błędzie jednostkowym**: Gdy zgłoszony zostanie błąd dotyczący jednego rekordu (np. brak zdjęć, błędne mapowanie, brakujące pole), należy **zawsze** przeskanować pozostałe rekordy w bazie danych pod kątem występowania tego samego problemu.
