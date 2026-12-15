@@ -39,6 +39,12 @@ reproduce_*.py
 temp_*/
 forgettable/
 
+# Dane robocze tworzone w katalogu głównym przez skrypty (kanoniczne dane są w Public/)
+/USI/
+/USIdev/
+python_worker/data/*.lock
+
 .gemini/
 gha-creds-*.json
 .github/
+scratch/
