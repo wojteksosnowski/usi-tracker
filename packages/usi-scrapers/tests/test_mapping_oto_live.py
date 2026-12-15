@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import random  # PEP 8: Import przeniesiony na górę pliku
 import pytest
@@ -14,7 +15,8 @@ def config(tmp_path):
     (tmp_path / "USIdev").mkdir(parents=True, exist_ok=True)
     return ScraperConfig(
         public_dir=tmp_path,
-        scraperapi_key=os.getenv("SCRAPERAPI_API_KEY")
+        scraperapi_key=os.getenv("SCRAPERAPI_API_KEY") or os.getenv("SCRAPERAPI_KEY"),
+        otodom_discovery_urls=["https://www.otodom.pl/pl/wyniki/sprzedaz/inwestycja/cala-polska"],
     )
 
 @pytest.fixture
@@ -24,39 +26,33 @@ def fetcher(config):
 @pytest.mark.live
 def test_oto_live_id_extraction(config, fetcher):
     """
-    Test weryfikujący na żywym adresie URL czy ID inwestycji Otodom 
-    jest poprawnie wyciągane przez silnik mappingu.
+    Live: for freshly discovered Otodom investments the mapping engine must extract the same hash ID
+    that the offer URL carries (`...-ID<hash>`), plus a numeric id. Offers expire (HTTP 410), so the
+    URLs come from discovery, never from a hard-coded listing.
     """
-    # Znany URL inwestycji Otodom
-    url = "https://www.otodom.pl/pl/oferta/3-pokoje-59-84-m-balkon-parkowe-zlotniki-ID4BHLS"
-    
-    print(f"\nFetching live URL: {url}")
-    result = scrape_otodom(url, fetcher)
-    
-    if "error" in result:
-        # Jeśli SCRAPERAPI_API_KEY brakuje, może nas zablokować - skipujemy zamiast failować test live
-        if "403" in str(result["error"]) or "429" in str(result["error"]) or "Forbidden" in str(result["error"]):
-            pytest.skip(f"Live fetch blocked (likely no API key): {result['error']}")
-        pytest.fail(f"Live fetch failed: {result['error']}")
-        
-    # transform_to_unified powinien znaleźć ID w 'raw_details' (które jest pełnym __NEXT_DATA__)
-    # lub bezpośrednio w result jeśli mapping tak wskazuje.
-    # UWAGA: transform_to_unified wywołuje normalize_to_legacy_props.
-    # scrape_otodom zwraca słownik zawierający 'raw_details'.
-    
-    raw_data = result.get("raw_details", result)
-    unified = transform_to_unified("oto", raw_data, "investment")
-    
-    print(f"Unified ID: {unified.get('id')}")
-    print(f"Unified Numeric ID: {unified.get('numeric_id')}")
-    
-    # Podstawowe asercje
-    assert unified.get("id") == "4BHLS", f"Expected hash ID '4BHLS', got {unified.get('id')}"
-    assert unified.get("numeric_id") is not None, "Numeric ID should not be None"
-    
-    # Dodatkowe sprawdzenie zagnidżonych ID jeśli istnieją
-    # W portal_data_mapping.json mamy "id": "id|ad.id|oto_url_id"
-    # W raw_details od scrape_otodom mamy root 'id' (hash) oraz 'ad.id' (numeric)
+    from usi_scrapers.api import list_investments
+
+    if not config.scraperapi_key:
+        pytest.skip("SCRAPERAPI_API_KEY / SCRAPERAPI_KEY not set")
+
+    items = list_investments(config, fetcher, "otodom", identifier=None)
+    offers = [(i["url"], m.group(1)) for i in items[:5]
+              if i.get("url") and (m := re.search(r"-ID([A-Za-z0-9]+)/?$", i["url"]))]
+    assert offers, f"discovery returned no offer URLs carrying an -ID<hash>: {items[:3]}"
+
+    problems = []
+    for url, expected_id in offers[:3]:
+        result = scrape_otodom(url, fetcher)
+        if "error" in result:
+            problems.append(f"{url}: fetch failed: {result['error']}")
+            continue
+        unified = transform_to_unified("oto", result.get("raw_details", result), "investment")
+        if unified.get("id") != expected_id:
+            problems.append(f"{url}: expected id {expected_id!r}, got {unified.get('id')!r}")
+        if unified.get("numeric_id") is None:
+            problems.append(f"{url}: numeric_id is None")
+    assert not problems, " | ".join(problems)
+
 
 def test_mapping_with_local_raw_files():
     """

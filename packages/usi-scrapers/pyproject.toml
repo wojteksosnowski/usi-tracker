@@ -34,6 +34,7 @@ include = ["usi_scrapers*"]
 usi_scrapers = ["*.json", "schemas/*.json"]
 
 [tool.pytest.ini_options]
+addopts = "-m 'not live'"
 markers = [
     "live: testy integracyjne wykonujące rzeczywiste żądania sieciowe do zewnętrznych portali"
 ]

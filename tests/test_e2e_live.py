@@ -33,68 +33,66 @@ def scraper_config(tmp_path):
 def scraper_fetcher(scraper_config):
     return Fetcher(scraper_config)
 
+LIVE_SAMPLE = 3  # offers checked per portal: EVERY one must pass, not just the first
+
+
+def _check_raw_structure(portal_short, data, name):
+    """Portal-specific minimum shape of a freshly saved raw record; returns a list of problems."""
+    problems = []
+    if not isinstance(data, dict) or not data:
+        return [f"{name}: empty or non-dict raw"]
+    if portal_short == "rp":
+        for key in ("id", "name"):
+            if data.get(key) in (None, ""):
+                problems.append(f"{name}: RP raw lacks '{key}'")
+    elif portal_short == "oto":
+        has_ad = "ad" in data or "ad" in (data.get("props", {}).get("pageProps") or {}) or "url" in data
+        if not has_ad:
+            problems.append(f"{name}: Otodom raw has neither 'ad' nor 'url': {list(data)[:6]}")
+    else:  # to
+        if not (data.get("name") or data.get("nazwa") or data.get("to_id")):
+            problems.append(f"{name}: TabelaOfert raw lacks a name/id: {list(data)[:6]}")
+    return problems
+
+
 @pytest.mark.live
 @pytest.mark.parametrize("portal", ["rp", "otodom", "tabelaofert"])
 def test_live_scrapers_api_direct(scraper_config, scraper_fetcher, portal):
     """
-    Direct library test: Validates discovery and ingestion via usi-scrapers API.
-    Mirrors the internal 'live verification' script.
+    Direct library test: discovery + ingestion via the usi-scrapers API.
+    Every one of the first LIVE_SAMPLE discovered offers must ingest, be saved as raw on disk with a valid
+    structure and transform to a unified record whose id is consistent with its raw (RP: equal to raw['id']).
     """
-    # 1. Discover fresh URL
-    print(f"\n[LIVE] Discovering fresh {portal} URL via general discovery...")
+    from usi_scrapers.mapping import transform_to_unified
+
     items = list_investments(scraper_config, scraper_fetcher, portal, identifier=None)
-    
     assert items, f"FAILED: No investments found for {portal} via general discovery"
-    
-    fresh_url = items[0].get("url")
-    assert fresh_url, f"FAILED: Discovery item missing URL: {items[0]}"
-    print(f"[LIVE] Found fresh URL: {fresh_url}")
 
-    # 2. Ingest via batch process (simulating real pipeline)
-    print(f"[LIVE] Ingesting via process_batch_ingest...")
-    results = process_batch_ingest(scraper_config, scraper_fetcher, portal, [fresh_url])
-    
-    assert results and results[0], f"FAILED: Ingestion produced no results for {portal}"
-    
-    # 3. Verify physical files on disk
-    # The library saves raw_*.json in {public_dir}/USIdata/{dev_slug}/{inv_slug}/
-    # Or for developers: {public_dir}/USIdev/{dev_slug}/
-    
+    urls = [i.get("url") for i in items[:LIVE_SAMPLE]]
+    assert all(urls), f"FAILED: discovery items missing URL: {items[:LIVE_SAMPLE]}"
+
+    results = process_batch_ingest(scraper_config, scraper_fetcher, portal, urls)
+    assert len(results) == len(urls) and all(results), f"FAILED: ingestion gaps for {portal}: {results}"
+
     portal_short = "oto" if portal == "otodom" else ("to" if portal == "tabelaofert" else "rp")
-    
-    raw_files = list(scraper_config.public_dir.rglob(f"raw_{portal_short}_*.json"))
-    assert len(raw_files) >= 1, f"FAILED: No raw {portal} file found on disk in {scraper_config.public_dir}"
-    
-    latest_file = max(raw_files, key=lambda p: p.stat().st_mtime)
-    print(f"[LIVE] Verifying structure of newest file: {latest_file.name}")
-    
-    data = json.loads(latest_file.read_text(encoding="utf-8"))
-    assert data, f"FAILED: File {latest_file} is empty"
-    
-    # 4. Portal-specific structural verification
-    if portal == "otodom":
-        # Check for __NEXT_DATA__ equivalent structure if it's an HTML-scraped payload
-        # or check the specific ad data if it was fetched via API.
-        # Based on user script, we look for 'props.pageProps'
-        if "props" in data:
-            print(f"[LIVE] SUCCESS: {latest_file.name} contains 'props' structure.")
-            assert "pageProps" in data["props"], f"FAILED: 'pageProps' missing from {latest_file.name}"
-        else:
-            # If it's pure API response (not __NEXT_DATA__), check for typical keys
-            print(f"[LIVE] Checking for non-props keys: {list(data.keys())[:5]}")
-            assert "name" in data or "id" in data or "id" in data.get("props", {}).get("pageProps", {}).get("ad", {}), \
-                f"FAILED: {latest_file.name} lacks identifying keys"
+    # Investment raws live in USIdata/; developer profile raws (USIdev/) legitimately have a different shape.
+    raw_files = list((scraper_config.public_dir / "USIdata").rglob(f"raw_{portal_short}_*.json"))
+    assert raw_files, f"FAILED: No raw {portal} investment file found on disk in {scraper_config.public_dir}/USIdata"
 
-    if portal == "tabelaofert":
-        # Verify TO specifics (like klient-id or specific TO keys)
-        # Note: Response might be a developer profile or investment details
-        assert any(k in data for k in ["to_id", "klient-id", "klient_id", "name", "nazwa"]), f"FAILED: TabelaOfert structure unknown: {list(data.keys())}"
-        print(f"[LIVE] SUCCESS: TabelaOfert raw file looks valid.")
-
-    if portal == "rp":
-        # Verify RP specifics
-        assert "id" in data or "name" in data or "vendor_id" in data
-        print(f"[LIVE] SUCCESS: RynekPierwotny raw file looks valid.")
+    problems = []
+    for f in raw_files:
+        data = json.loads(f.read_text(encoding="utf-8"))
+        file_problems = _check_raw_structure(portal_short, data, f.name)
+        problems += file_problems
+        if file_problems:
+            continue
+        payload = data.get("raw_details", data)
+        unified = transform_to_unified(portal_short, payload, "investment") or {}
+        if not unified.get("id"):
+            problems.append(f"{f.name}: transform_to_unified produced no id")
+        elif portal_short == "rp" and str(unified["id"]) != str(data["id"]):
+            problems.append(f"{f.name}: unified id {unified['id']} != raw id {data['id']}")
+    assert not problems, f"FAILED {portal}: " + " | ".join(problems)
 
 
 def _strip_q(u):
