@@ -379,9 +379,13 @@ class InvestmentIndex:
             dev_id_map = {}
             try:
                 import re
-                from python_worker.developer_manager import DeveloperManager
-                dev_mgr = DeveloperManager(self.data_dir, DROPBOX_PATH / "Public" / "USIdev")
-                for dev in dev_mgr.list_developers(only_merged=False):
+                from python_worker import developer_index as dev_idx
+                dev_dir = DROPBOX_PATH / "Public" / "USIdev"
+                devs = dev_idx.load(dev_dir)
+                if devs is None:
+                    from python_worker.developer_manager import DeveloperManager
+                    devs = DeveloperManager(self.data_dir, dev_dir).list_developers(only_merged=False)
+                for dev in devs:
                     dev_id = dev.get("usi_dev_id")
                     if not dev_id:
                         continue
