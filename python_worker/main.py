@@ -312,6 +312,9 @@ def main():
     # Command: rebuild-dev-index
     subparsers.add_parser("rebuild-dev-index", help="Rebuild the developer list index (_dev_index.json in USIdev)")
 
+    # Command: repair-missing-images
+    subparsers.add_parser("repair-missing-images", help="Rebuild investments with 0 images whose raw_*.json contains image URLs")
+
     args = parser.parse_args()
 
     if not args.command:
@@ -537,6 +540,47 @@ def main():
         logger.info("Rebuilding investment index...")
         count = rebuild_index(USI_DATA_DIR, Path(PUBLIC_USI_DIR))
         logger.info(f"Done. {count} investments indexed.")
+
+    elif args.command == "repair-missing-images":
+        import json as _json
+        import os as _os
+        from .services.investment_service import InvestmentService
+
+        affected = []
+        for dirpath, _, filenames in _os.walk(USI_DATA_DIR, followlinks=True):
+            for fn in filenames:
+                if not (fn.startswith("usi_") and fn.endswith(".json")):
+                    continue
+                p = _os.path.join(dirpath, fn)
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        d = _json.load(f)
+                except Exception:
+                    continue
+                if d.get("images_count", 0) == 0 and not d.get("image_paths"):
+                    for rfn in filenames:
+                        if rfn.startswith("raw_") and rfn.endswith(".json"):
+                            try:
+                                with open(_os.path.join(dirpath, rfn), encoding="utf-8") as rf:
+                                    rd = _json.load(rf)
+                                if (rd.get("_raw_gallery") or {}).get("gallery") or rd.get("gallery") or rd.get("images") or rd.get("photos"):
+                                    affected.append(d.get("usi_inv_id") or fn[4:-5])
+                                    break
+                            except Exception:
+                                pass
+        total = len(affected)
+        logger.info(f"Found {total} investments with missing images.")
+        if total:
+            svc = InvestmentService()
+            ok = 0
+            for idx, system_id in enumerate(affected, 1):
+                logger.info(f"[{idx}/{total} ({idx/total*100:.1f}%)] Rebuilding {system_id}...")
+                try:
+                    if svc.update_investment(system_id, use_local_raw=True, skip_images=False, skip_index=True, skip_log=True):
+                        ok += 1
+                except Exception as e:
+                    logger.error(f"Failed {system_id}: {e}")
+            logger.info(f"Repair complete: {ok}/{total} rebuilt.")
 
     elif args.command == "rebuild-dev-index":
         from .developer_index import rebuild as rebuild_dev_index, rebuild_master_index
