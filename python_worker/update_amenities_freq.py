@@ -6,11 +6,9 @@ Liczy, w iluu masterach występuje każda etykieta, której katalog kanoniczny
 w scripts/build_amenity_catalog.py i uruchom go ponownie.
 """
 import json
-import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from python_worker.investment_index import InvestmentIndex
 from python_worker.services.amenity_normalizer import canonicalize

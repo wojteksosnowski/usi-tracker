@@ -2,10 +2,8 @@ import json
 import logging
 import re
 from pathlib import Path
-import sys
 
 # Dodanie katalogu głównego do ścieżki (umożliwia import z python_worker)
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from python_worker.config import PUBLIC_USI_DIR, USI_DATA_DIR
 

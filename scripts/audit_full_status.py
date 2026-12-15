@@ -5,8 +5,6 @@ import os
 import sys
 from pathlib import Path
 
-# Upewnienie się, że python_worker jest w sys.path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from python_worker.config import USI_DATA_DIR, PUBLIC_USI_DIR
 from python_worker.services.investment_identity import InvestmentIdentityResolver

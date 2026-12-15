@@ -6,6 +6,6 @@ pytest
 requests-mock
 flask>=3.0
 filelock
-usi-scrapers==1.3.7  # Zaktualizowano dla pełnej zgodności z najnowszym pakietem
+# usi-scrapers: vendored w packages/usi-scrapers, instalowany edytowalnie (scripts/update_scrapers.sh)
 python-slugify
 weasyprint>=62
