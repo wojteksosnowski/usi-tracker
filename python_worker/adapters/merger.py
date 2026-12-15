@@ -127,7 +127,7 @@ class Merger:
             # Zbieranie kolekcji
             if isinstance(portal_data.get("image_urls"), list):
                 all_image_urls.update(portal_data["image_urls"])
-            elif isinstance(portal_data.get("gallery"), list):
+            if isinstance(portal_data.get("gallery"), list):
                 all_image_urls.update(portal_data["gallery"])
             
             amen = portal_data.get("amenities") or {}
