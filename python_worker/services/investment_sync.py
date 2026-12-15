@@ -610,8 +610,8 @@ class InvestmentSyncService:
             try:
                 deletion_list = json.loads(deletion_file.read_text(encoding="utf-8"))
                 data["photos_to_delete"] = len(deletion_list.get("paths", []))
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Unreadable deletion list %s: %s", deletion_file, exc)
         
     def _prepare_batch_identifiers(self, portal, investments):
         """Prepares identifiers and metadata for a batch without registering skeletons yet."""
@@ -720,8 +720,8 @@ class InvestmentSyncService:
         if target_file.exists():
             try:
                 existing_data = json.loads(target_file.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Unreadable existing record %s (treated as new): %s", target_file, exc)
                 
         usi_file_data = Merger.merge(
             rp_data=unified_data if portal == "rp" else None,

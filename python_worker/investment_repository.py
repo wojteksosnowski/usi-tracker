@@ -123,8 +123,8 @@ class InvestmentRepository:
                     if isinstance(data, dict):
                         return data.get("paths", [])
                     return data
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Unreadable deletion list %s: %s", deletion_file, exc)
         return []
     def get_all_system_ids(self) -> list[str]:
         """Pobiera wszystkie identyfikatory inwestycji z indeksu."""

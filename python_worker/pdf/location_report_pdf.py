@@ -9,6 +9,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+import logging
+
+logger = logging.getLogger(__name__)
 
 RATING_MAX = 4  # skala ocen kategorii (por. _STANDARD_TIERS w amenity_scorer)
 
@@ -131,7 +134,8 @@ def _thumb_uri(photos):
                 buf = io.BytesIO()
                 im.save(buf, "JPEG", quality=80)
             return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-        except Exception:
+        except Exception as exc:
+            logger.warning("Thumbnail failed for %s: %s", path, exc)
             continue
     return None
 

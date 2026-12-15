@@ -2,6 +2,9 @@ import json
 from pathlib import Path
 from typing import Optional, Dict, Any
 from python_worker.config import get_shared_tech_manager, PUBLIC_USI_DIR
+import logging
+
+logger = logging.getLogger(__name__)
 
 class InvestmentIdentityResolver:
     """
@@ -66,7 +69,8 @@ class InvestmentIdentityResolver:
                     if raw.get("usi_inv_id") == inv_id or raw.get("usi_id") == inv_id:
                         has_master = bool(raw.get("master_id"))
                         candidates.append((has_master, usi_file, raw))
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Skipping unreadable %s while resolving %s: %s", usi_file, inv_id, exc)
                     continue
 
             if candidates:

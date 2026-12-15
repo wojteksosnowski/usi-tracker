@@ -27,11 +27,11 @@ def discover_dev_new(system_id):
         with job_manager.track_fetches(job_id):
             result = svc.discover_for_developer(s_id, job_id=job_id, job_manager=job_manager)
         try:
-            from python_worker.api.blueprints.investments import developer_manager
-            dm = developer_manager
+            from python_worker.api import services as api_services
+            dm = api_services.get_developer_manager()
             dm.log_event(s_id, {"type": "discover", "by": "user", "found": result or 0})
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not log discover event for %s: %s", s_id, exc)
         return result
 
     job_id = job_manager.start_job(

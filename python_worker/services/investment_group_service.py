@@ -4,6 +4,9 @@ from pathlib import Path
 from python_worker.config import USI_DATA_DIR
 from python_worker.services.investment_identity import InvestmentIdentityResolver
 import python_worker.investment_index as inv_index
+import logging
+
+logger = logging.getLogger(__name__)
 
 class InvestmentGroupService:
     def __init__(self):
@@ -52,8 +55,8 @@ class InvestmentGroupService:
                 p_data = json.loads(p.read_text(encoding="utf-8"))
                 if p_data.get("master_id") == master_id:
                     grouped_ids.add(p_data.get("usi_inv_id") or p.stem.replace("usi_", ""))
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Skipping unreadable %s while grouping master %s: %s", p, master_id, exc)
 
         master_payload = {
             "master_id": master_id,

@@ -7,8 +7,7 @@ import urllib.parse
 from pathlib import Path
 from flask import Blueprint, jsonify, abort
 
-from python_worker.config import HERE_API_KEY
-from python_worker.services.here_maps_service import HereMapsService
+from python_worker.api import services as api_services
 
 logger = logging.getLogger(__name__)
 poi_bp = Blueprint('poi', __name__)
@@ -17,13 +16,10 @@ WIKI_RADIUS_M = 2000
 
 # Reużywalna pula wątków na poziomie modułu — zapobiega overheadowi tworzenia puli per-request
 executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
-here_svc = HereMapsService(HERE_API_KEY)
 
 
 def _get_investment_service():
-    """Opóźniony pobór serwisu w celu uniknięcia cyklicznego importu."""
-    from python_worker.api.blueprints.investments import investment_service
-    return investment_service
+    return api_services.get_investment_service()
 
 
 def _poi_path(system_id: str) -> Path | None:
@@ -117,7 +113,7 @@ def fetch_poi(system_id):
         return jsonify({"error": "Invalid coordinates format"}), 422
 
     # Równoległe zapytania HERE + Wikipedia z reużywalnej puli modułu
-    future_here = executor.submit(here_svc.fetch_places, lat, lon)
+    future_here = executor.submit(api_services.get_here_service().fetch_places, lat, lon)
     future_wiki = executor.submit(_fetch_wiki_articles, lat, lon)
 
     here_places = future_here.result()

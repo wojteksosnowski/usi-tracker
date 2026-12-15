@@ -185,7 +185,8 @@ class DeveloperIndexer:
             for dev_file in self.repo.dev_dir.glob(pattern):
                 try:
                     data = json.loads(dev_file.read_text(encoding="utf-8"))
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Skipping unreadable developer file %s: %s", dev_file, exc)
                     continue
                 slug = data.get("developer_slug", "")
                 if slug in seen_slugs:

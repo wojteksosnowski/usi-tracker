@@ -19,9 +19,7 @@ from .logger_utils import log_to_processing_log
 from .developer_manager import DeveloperManager
 from .services.investment_service import InvestmentService
 
-# Wymuś natychmiastowy zapis logów — krytyczne gdy proces działa za pipem
-# (start-ui.sh), gdzie Python buforuje stdout/stderr w blokach 8 KB.
-os.environ["PYTHONUNBUFFERED"] = "1"
+# Natychmiastowy zapis logów (krytyczne za pipem w start-ui.sh) włącza _setup_logging(), wołane z main().
 
 
 class _Unbuffered:
@@ -43,9 +41,6 @@ class _Unbuffered:
         return getattr(self._stream, attr)
 
 
-sys.stdout = _Unbuffered(sys.stdout)
-sys.stderr = _Unbuffered(sys.stderr)
-
 import time
 import subprocess
 
@@ -55,36 +50,51 @@ def _get_git_commit():
     except Exception:
         return "unknown"
 
-_git_commit = _get_git_commit()
-_session_id = int(time.time())
 
-# Set up logging for the whole application
-_LOG_DIR = Path(__file__).parent.parent / "logs"
-_LOG_DIR.mkdir(exist_ok=True)
-_LOG_FILE = _LOG_DIR / f"worker_{_session_id}.log"
-_formatter = logging.Formatter(f'%(asctime)s - [commit:{_git_commit}] - %(name)s - %(levelname)s - %(message)s')
+_logging_ready = False
 
-_root = logging.getLogger()
-_root.setLevel(logging.INFO)
 
-# Czysty, standardowy FileHandler z buforowaniem (wątek tła zajmie się flushowaniem)
-_file_handler = logging.FileHandler(_LOG_FILE, encoding="utf-8")
-_file_handler.setFormatter(_formatter)
+def _setup_logging():
+    """Configure unbuffered stdio and queued file logging. Idempotent; called by main(), never at import."""
+    global _logging_ready
+    if _logging_ready:
+        return
+    _logging_ready = True
+    os.environ["PYTHONUNBUFFERED"] = "1"
+    sys.stdout = _Unbuffered(sys.stdout)
+    sys.stderr = _Unbuffered(sys.stderr)
 
-_stream_handler = logging.StreamHandler()
-_stream_handler.setFormatter(_formatter)
+    _git_commit = _get_git_commit()
+    _session_id = int(time.time())
 
-# Implementacja asynchronicznej kolejki logów
-_log_queue = queue.Queue(-1)
-_queue_handler = QueueHandler(_log_queue)
-_root.addHandler(_queue_handler)
+    # Set up logging for the whole application
+    _LOG_DIR = Path(__file__).parent.parent / "logs"
+    _LOG_DIR.mkdir(exist_ok=True)
+    _LOG_FILE = _LOG_DIR / f"worker_{_session_id}.log"
+    _formatter = logging.Formatter(f'%(asctime)s - [commit:{_git_commit}] - %(name)s - %(levelname)s - %(message)s')
 
-# Listener przetwarza logi w osobnym wątku, nie blokując głównej pętli CPU
-_listener = QueueListener(_log_queue, _stream_handler, _file_handler, respect_handler_level=True)
-_listener.start()
+    _root = logging.getLogger()
+    _root.setLevel(logging.INFO)
 
-# Rejestracja zatrzymania listenere przy wyjściu z aplikacji
-atexit.register(_listener.stop)
+    # Czysty, standardowy FileHandler z buforowaniem (wątek tła zajmie się flushowaniem)
+    _file_handler = logging.FileHandler(_LOG_FILE, encoding="utf-8")
+    _file_handler.setFormatter(_formatter)
+
+    _stream_handler = logging.StreamHandler()
+    _stream_handler.setFormatter(_formatter)
+
+    # Implementacja asynchronicznej kolejki logów
+    _log_queue = queue.Queue(-1)
+    _queue_handler = QueueHandler(_log_queue)
+    _root.addHandler(_queue_handler)
+
+    # Listener przetwarza logi w osobnym wątku, nie blokując głównej pętli CPU
+    _listener = QueueListener(_log_queue, _stream_handler, _file_handler, respect_handler_level=True)
+    _listener.start()
+
+    # Rejestracja zatrzymania listenere przy wyjściu z aplikacji
+    atexit.register(_listener.stop)
+
 
 logger = logging.getLogger("USIWorker")
 
@@ -244,6 +254,7 @@ def update_investment(dev_slug, inv_slug, use_local_raw=False):
     return service.update_investment(system_id, use_local_raw=use_local_raw)
 
 def main():
+    _setup_logging()
     parser = argparse.ArgumentParser(description="USI Tracker CLI")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
@@ -555,7 +566,8 @@ def main():
                 try:
                     with open(p, encoding="utf-8") as f:
                         d = _json.load(f)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Skipping unreadable %s: %s", p, exc)
                     continue
                 if d.get("images_count", 0) == 0 and not d.get("image_paths"):
                     for rfn in filenames:
@@ -566,8 +578,8 @@ def main():
                                 if (rd.get("_raw_gallery") or {}).get("gallery") or rd.get("gallery") or rd.get("images") or rd.get("photos"):
                                     affected.append(d.get("usi_inv_id") or fn[4:-5])
                                     break
-                            except Exception:
-                                pass
+                            except Exception as exc:
+                                logger.warning("Unreadable raw file %s: %s", rfn, exc)
         total = len(affected)
         logger.info(f"Found {total} investments with missing images.")
         if total:

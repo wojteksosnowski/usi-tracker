@@ -106,10 +106,8 @@ def test_delivery_filter_applies_before_limit(monkeypatch):
         def get_near_coordinates(self, lat, lon, km, limit=24):
             return area[:limit]
     monkeypatch.setattr(reports.inv_index, "get_investment_index", lambda: Idx())
-    monkeypatch.setattr(reports, "HereMapsService", lambda key: type("H", (), {"geocode_address": None})())
-    monkeypatch.setattr(reports, "parse_gmaps_location", lambda loc, geocoder=None: {"lat": 1, "lon": 1})
 
-    r = reports._build_location_report({"location": "x", "limit": 3, "delivery": ["2028"]})
+    r = reports._build_location_report({"location": "52.2297, 21.0122", "limit": 3, "delivery": ["2028"]})
     assert r["count"] == 3 and r["total"] == 5
     assert [i["name"] for i in r["data"]] == ["I2", "I4", "I6"]
     assert r["years"] == [2026, 2028]

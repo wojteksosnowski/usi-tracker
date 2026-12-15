@@ -374,7 +374,8 @@ class DeveloperRepository:
                     "files": files_dict
                 }
             return self._enrich_with_master(dev)
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to enrich developer %s with master data: %s", dev.get("usi_dev_id"), exc)
             return None
 
     def get_developer_resources(self, usi_dev_id: str) -> dict | None:
@@ -400,7 +401,8 @@ class DeveloperRepository:
                 return None
             try:
                 entry = json.loads(anchor.read_text(encoding="utf-8"))
-            except Exception:
+            except Exception as exc:
+                logger.warning("Unreadable developer anchor %s: %s", anchor, exc)
                 return None
 
         dev_slug = entry.get("developer_slug")
@@ -498,8 +500,8 @@ class DeveloperRepository:
                 for m in master.get("merged_from", []):
                     if cid := m.get("usi_dev_id"):
                         child_ids.add(cid)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Unreadable developer master file %s: %s", master_file, exc)
 
         def _add(dev: dict) -> None:
             dev = self._enrich_with_master(dev, identifiers)

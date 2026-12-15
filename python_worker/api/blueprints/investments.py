@@ -22,15 +22,8 @@ _PLACEHOLDER_DIR = Path(__file__).parent.parent.parent / "ui" / "assets"
 _PLACEHOLDER_FILE = _PLACEHOLDER_DIR / "image-placeholder.svg"
 
 investments_bp = Blueprint('investments', __name__)
-from python_worker.developer_manager import DeveloperManager
 from python_worker.config import USI_DATA_DIR, USI_DEV_DIR
-from python_worker.services.developer_service import DeveloperService
-
-developer_manager = DeveloperManager(USI_DATA_DIR, Path(USI_DATA_DIR).parent / "USIdev")
-developer_service = DeveloperService(Path(USI_DATA_DIR), Path(USI_DATA_DIR).parent / "USIdev")
-
-from python_worker.services.investment_service import InvestmentService
-investment_service_facade = InvestmentService(Path(USI_DATA_DIR), Path(PUBLIC_USI_DIR))
+from python_worker.api import services as api_services
 
 # Lazy-loaded sync service (tylko do rejestracji, odświeżeń, batch)
 def _get_sync():
@@ -93,7 +86,7 @@ def serve_dev_logo(usi_dev_id):
     from pathlib import Path
     
     # Próba pobrania katalogu zasobów dewelopera
-    res = developer_manager.get_developer_resources(usi_dev_id)
+    res = api_services.get_developer_manager().get_developer_resources(usi_dev_id)
     if res and res.get("base_dir"):
         dev_dir = Path(res["base_dir"])
             
@@ -136,7 +129,7 @@ def _parse_investment_filters(req) -> dict:
 def list_investments():
     filters = _parse_investment_filters(request)
     try:
-        results = investment_service_facade.list_investments_filtered(**filters)
+        results = api_services.get_investment_service().list_investments_filtered(**filters)
         
         all_invs = inv_index.get_investment_index().get_all() or []
         unreviewed_count = sum(1 for inv in all_invs if inv.get("reviewed") is False)
@@ -354,7 +347,7 @@ def refresh_investment_route(system_id):
                 from python_worker.investment_merger import InvestmentMerger
                 merger = InvestmentMerger()
                 merger._save_master(system_id, targets)
-                investment_service_facade.invalidate_cache(system_id)
+                api_services.get_investment_service().invalidate_cache(system_id)
                 import python_worker.investment_index as inv_index
                 inv_index.upsert(sync.data_dir, sync.public_usi_dir, inv_id=system_id)
                 success_count = 1 if success_count > 0 else 0
@@ -416,7 +409,7 @@ def list_developers():
                 return jsonify(entry["data"])
 
     t0 = time.time()
-    dm = developer_manager
+    dm = api_services.get_developer_manager()
     t1 = time.time()
     logger.info(f"[TIMING] /developers - DM Init: {t1-t0:.3f}s")
     
@@ -448,12 +441,12 @@ def badge_reset(usi_dev_id):
     """
     Zeruje licznik nowych inwestycji odkrytych od ostatniego przeglądu dewelopera.
     """
-    dev_data = developer_manager.get_developer_by_id(usi_dev_id)
+    dev_data = api_services.get_developer_manager().get_developer_by_id(usi_dev_id)
     if not dev_data:
         abort(404)
 
     dev_data["new_since_review"] = 0
-    developer_manager.create_developer_file(dev_data)
+    api_services.get_developer_manager().create_developer_file(dev_data)
     return jsonify({"ok": True})
 
 @investments_bp.route("/developer/<usi_dev_id>/refresh", methods=["POST"])
@@ -462,7 +455,7 @@ def refresh_developer_route(usi_dev_id):
     Asynchroniczne odświeżenie profilu dewelopera ze wszystkich sparowanych platform.
     Gwarantuje nieblokowanie wątku głównego aplikacji poprzez użycie job_managera.
     """
-    dev_data = developer_manager.get_developer_by_id(usi_dev_id)
+    dev_data = api_services.get_developer_manager().get_developer_by_id(usi_dev_id)
     if not dev_data:
         abort(404, description="Developer not found")
         
@@ -490,7 +483,7 @@ def refresh_developer_route(usi_dev_id):
 @investments_bp.route("/developer/<usi_dev_id>")
 def get_developer_detail(usi_dev_id):
     """Pobiera pełne dane dewelopera (agregacja inwestycji, logów, sugestii)."""
-    dev = developer_service.get_developer_enriched(usi_dev_id)
+    dev = api_services.get_developer_service().get_developer_enriched(usi_dev_id)
     if not dev:
         abort(404)
         
@@ -539,16 +532,16 @@ def unmerge_developer(usi_dev_id):
 
 @investments_bp.route("/developer/<usi_dev_id>/toggle-virtual", methods=["POST"])
 def toggle_virtual_developer(usi_dev_id):
-    dev = developer_manager.get_developer_by_id(usi_dev_id)
+    dev = api_services.get_developer_manager().get_developer_by_id(usi_dev_id)
     if not dev:
         return jsonify({"ok": False, "error": "Not found"}), 404
         
     dev["is_virtual"] = not dev.get("is_virtual", False)
-    developer_manager.create_developer_file(dev)
+    api_services.get_developer_manager().create_developer_file(dev)
     
     # Wymuś reindeksację w locie
-    if hasattr(developer_manager.indexer, "rebuild_developer_index_entry"):
-        developer_manager.indexer.rebuild_developer_index_entry(usi_dev_id)
+    if hasattr(api_services.get_developer_manager().indexer, "rebuild_developer_index_entry"):
+        api_services.get_developer_manager().indexer.rebuild_developer_index_entry(usi_dev_id)
     
     return jsonify({"ok": True, "is_virtual": dev["is_virtual"]})
 
@@ -559,7 +552,7 @@ def discover_developer_investments(usi_dev_id):
     from python_worker.services.discovery_service import DiscoveryService
     from python_worker.jobs import job_manager
     
-    dev = developer_manager.get_developer_by_id(usi_dev_id)
+    dev = api_services.get_developer_manager().get_developer_by_id(usi_dev_id)
     if not dev:
         abort(404)
         

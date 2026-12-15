@@ -7,13 +7,11 @@ from python_worker.services.investment_loader import load_investment as _load_in
 from python_worker.services.amenity_scorer import calculate_ocena_log as _calculate_ocena_log
 from python_worker.api.utils import _calculate_distance
 from python_worker.developer_manager import DeveloperManager
-from python_worker.services.investment_service import InvestmentService
-from python_worker.config import PUBLIC_USI_DIR, USI_DATA_DIR, HERE_API_KEY
+from python_worker.config import PUBLIC_USI_DIR, USI_DATA_DIR
 from python_worker.gmaps_url import parse_gmaps_location
 from python_worker.services.delivery_filter import matches_delivery, validate_tokens, delivery_years
-from python_worker.services.here_maps_service import HereMapsService
 import python_worker.investment_index as inv_index
-investment_service_facade = InvestmentService(Path(USI_DATA_DIR), Path(PUBLIC_USI_DIR))
+from python_worker.api import services as api_services
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +78,7 @@ def get_report_data(report_id):
         filters = report_def.get("filters", {})
         
         # Używamy zunifikowanej metody z serwisu dla danych raportu
-        investments = investment_service_facade.list_investments_filtered(**filters)
+        investments = api_services.get_investment_service().list_investments_filtered(**filters)
         
         return jsonify({
             "definition": report_def,
@@ -115,8 +113,9 @@ def _build_location_report(body):
     except ValueError as e:
         raise _ReportError(str(e), 400)
 
-    here = HereMapsService(HERE_API_KEY)
-    center = parse_gmaps_location(body.get("location"), geocoder=here.geocode_address)
+    # HERE client is created only when the location actually needs geocoding (not for raw coordinates)
+    center = parse_gmaps_location(
+        body.get("location"), geocoder=lambda addr: api_services.get_here_service().geocode_address(addr))
     if not center:
         raise _ReportError("Nie rozpoznano lokalizacji. Wklej link z Map Google, adres lub współrzędne.", 422)
 

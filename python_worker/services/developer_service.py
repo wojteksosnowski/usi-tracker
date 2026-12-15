@@ -48,8 +48,8 @@ class DeveloperService:
                             for line in lf:
                                 if line.strip():
                                     events.append(json.loads(line.strip()))
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning("Unreadable developer event log %s: %s", log_path, exc)
         dev["events"] = sorted(events, key=lambda x: x.get("at", ""), reverse=True)
 
         # Maintenance info

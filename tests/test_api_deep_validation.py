@@ -89,8 +89,10 @@ def client(test_env, monkeypatch):
     from python_worker.developer_manager import DeveloperManager
     from python_worker.services.developer_service import DeveloperService
     
-    investments.developer_manager = DeveloperManager(test_env["usi_data"], test_env["usi_dev"])
-    investments.developer_service = DeveloperService(test_env["usi_data"], test_env["usi_dev"])
+    from python_worker.api import services as api_services
+    api_services.reset()
+    api_services.override("developer_manager", DeveloperManager(test_env["usi_data"], test_env["usi_dev"]))
+    api_services.override("developer_service", DeveloperService(test_env["usi_data"], test_env["usi_dev"]))
     
     # Also update the index references if they are used internally by services
     investments.inv_index.USI_DATA_DIR = test_env["usi_data"]
