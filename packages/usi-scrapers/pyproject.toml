@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "usi-scrapers"
+version = "1.4.7"
+description = "USI Scrapers - fetch raw property data from Polish portals"
+authors = [
+    {name = "USI Tracker", email = "usi@example.com"}
+]
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "curl_cffi>=0.7.4",
+    "requests>=2.32.3"
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-mock>=3.14.0",
+    "requests-mock>=1.12.1"
+]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["usi_scrapers*"]
+
+[tool.setuptools.package-data]
+usi_scrapers = ["*.json", "schemas/*.json"]
+
+[tool.pytest.ini_options]
+markers = [
+    "live: testy integracyjne wykonujące rzeczywiste żądania sieciowe do zewnętrznych portali"
+]

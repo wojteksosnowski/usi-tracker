@@ -1,0 +1,512 @@
+{
+  "version": "1.8.0",
+  "description": "Source of truth for fundamental data keys across portals. Verified strictly against non-mock raw records and specialized test JSONs.",
+  "portals": {
+    "rp": {
+      "name": "RynekPierwotny",
+      "investment": {
+        "id": "id",
+        "slug": "slug",
+        "name": "name",
+        "developer_id": "vendor.value.id|vendor.id|developer_id|vendor_id",
+        "developer_slug": {
+          "path": "vendor.value.slug|vendor.slug|developer_slug|vendor_slug",
+          "regex": "^[a-z0-9\\-]+$"
+        },
+        "developer_name": "vendor.value.name|vendor.name|developer_name|vendor_name",
+        "units_count": "properties|stats.value.properties_count|stats.properties_count|stats.value.properties_count_for_sale|stats.properties_count_for_sale",
+        "price_min": {
+          "path": "stats.value.ranges_price_min|stats.ranges_price_min",
+          "transform": "to_float"
+        },
+        "price_max": {
+          "path": "stats.value.ranges_price_max|stats.ranges_price_max",
+          "transform": "to_float"
+        },
+        "price_m2_min": {
+          "path": "stats.value.ranges_price_m2_min|stats.ranges_price_m2_min",
+          "transform": "to_float"
+        },
+        "price_m2_max": {
+          "path": "stats.value.ranges_price_m2_max|stats.ranges_price_m2_max",
+          "transform": "to_float"
+        },
+        "ceiling_height_min": {
+          "path": "stats.value.ranges_height_min|stats.ranges_height_min",
+          "transform": "cm_to_m"
+        },
+        "ceiling_height_max": {
+          "path": "stats.value.ranges_height_max|stats.ranges_height_max",
+          "transform": "cm_to_m"
+        },
+        "address": "address.value|address",
+        "city": {
+          "path": "address.value|address",
+          "transform": "rp_extract_city"
+        },
+        "street": {
+          "path": "address.value|address",
+          "transform": "rp_extract_street"
+        },
+        "region": {
+          "path": "address.value|address",
+          "transform": "rp_extract_region"
+        },
+        "website": "website",
+        "geo_point": "geo_point.coordinates|geo_point.value.coordinates.value",
+        "geo_point_coordinates": "geo_point.coordinates|geo_point.value.coordinates.value",
+        "latitude": "geo_point.coordinates[1]|geo_point.value.coordinates.value[1]",
+        "longitude": "geo_point.coordinates[0]|geo_point.value.coordinates.value[0]",
+        "construction_date_upper": "construction_date_range.value.upper|construction_date_range.upper",
+        "main_image": "main_image",
+        "gallery": {
+          "path": ".",
+          "transform": "rp_gallery_to_flat_list"
+        },
+        "groups": "groups",
+        "groups_id": "groups.id",
+        "groups_name": "groups.name",
+        "groups_stages": "groups.stages",
+        "segment": {
+          "evaluate_signals": {
+            "commercial": "stats.value.properties_commercials_count|stats.properties_commercials_count",
+            "apartments": "properties|properties_for_sale_count|stats.value.properties_count_for_sale|stats.properties_count_for_sale",
+            "houses": "stats.value.all_house_types|stats.all_house_types|stats.value.ranges_plot_area_max|stats.ranges_plot_area_max"
+          },
+          "fallback": "investment"
+        },
+        "transaction_type": {
+          "evaluate_signals": {
+            "rent": "commercial_rental"
+          },
+          "fallback": "sale"
+        },
+        "amenities": {
+          "path": "features|facilities",
+          "transform": "rp_extract_amenities"
+        },
+        "image_urls": {
+          "path": "_raw_gallery.gallery",
+          "transform": "rp_gallery_to_flat_list"
+        }
+      },
+      "developer": {
+        "id": "id",
+        "slug": "slug",
+        "name": "name",
+        "description": {
+          "path": "description.value|description",
+          "transform": "strip_html"
+        },
+        "website": "website|contact.website",
+        "phone": {
+          "path": "phones|contact.phone|contact.phones|phone",
+          "transform": "clean_phone"
+        },
+        "email": {
+          "path": "email|contact.email",
+          "transform": "extract_first_item"
+        },
+        "city": "address.city|address.value.city",
+        "street": "address.street|address.value.street",
+        "postal_code": "address.postal_code|address.value.postal_code",
+        "address": "address.value|address|address.full_address",
+        "logo_url": "logo.url|logo.value|logo",
+        "active_investments": "stats.active_investments|stats.value.active_investments",
+        "nip": "nip|company.nip",
+        "krs": "krs|company.krs",
+        "facebook_url": {
+          "path": "social_media|social_media.value|socials|links",
+          "transform": "extract_facebook"
+        },
+        "instagram_url": {
+          "path": "social_media|social_media.value|socials|links",
+          "transform": "extract_instagram"
+        },
+        "youtube_url": {
+          "path": "social_media|social_media.value|socials|links",
+          "transform": "extract_youtube"
+        },
+        "linkedin_url": {
+          "path": "social_media|social_media.value|socials|links",
+          "transform": "extract_linkedin"
+        }
+      },
+      "stage": {
+        "id": "id",
+        "offer_id": "offer.id",
+        "offer_slug": "offer.slug",
+        "offer_name": "offer.name",
+        "vendor_name": "offer.vendor.name",
+        "vendor_slug": "offer.vendor.slug"
+      }
+    },
+    "oto": {
+      "name": "Otodom",
+      "investment": {
+        "id": "props.pageProps.ad.id|id|ad.id|raw_details.agency_id|raw_details.id|searchAds.items[0].id|oto_url_id",
+        "numeric_id": "props.pageProps.ad.id|ad.id|raw_details.agency_id|raw_details.id|searchAds.items[0].id",
+        "slug": {
+          "path": "props.pageProps.ad.slug|ad.slug|raw_details.slug|searchAds.items[0].slug",
+          "regex": "^(.*?)(?:-ID[A-Za-z0-9]+)?$"
+        },
+        "name": "props.pageProps.ad.title|ad.title|raw_details.title|searchAds.items[0].title|title",
+        "developer_id": "props.pageProps.ad.agency.id|ad.agency.id|agency.id|agency_id|props.pageProps.ad.owner.id|owner.id|raw_details.agency_id|searchAds.items[0].agency.id",
+        "developer_name": "props.pageProps.ad.agency.name|ad.agency.name|agency.name|agency_name|props.pageProps.ad.owner.name|owner.name|raw_details.agency_name|searchAds.items[0].agency.name",
+        "developer_slug": {
+          "path": "props.pageProps.ad.agency.url|ad.agency.url|agency.url|raw_details.developer_slug|searchAds.items[0].agency.url",
+          "regex": "deweloperzy/([^/]+)-ID\\d+"
+        },
+        "units_count": "props.pageProps.ad.target.Number_of_properties|ad.target.Number_of_properties|raw_details.properties_count|ad.target.Number_of_properties",
+        "price_min": {
+          "path": "props.pageProps.ad.target.Price|ad.target.Price|raw_details.price_min|searchAds.items[0].price.value",
+          "transform": "to_float"
+        },
+        "price_m2_min": {
+          "path": "ad.characteristics[key=price_per_m].value|raw_details.price_m2_min",
+          "transform": "to_float",
+          "unit": "PLN/m2"
+        },
+        "price_m2_max": {
+          "path": "ad.characteristics[key=price_per_m].value|raw_details.price_m2_max",
+          "transform": "to_float",
+          "unit": "PLN/m2"
+        },
+        "ceiling_height_min": {
+          "path": "ad.characteristics[key=ceiling_height].value|raw_details.ceiling_height_min",
+          "transform": "cm_to_m",
+          "unit": "m"
+        },
+        "ceiling_height_max": {
+          "path": "ad.characteristics[key=ceiling_height].value|raw_details.ceiling_height_max",
+          "transform": "cm_to_m",
+          "unit": "m"
+        },
+        "latitude": "ad.location.coordinates.latitude|raw_details.latitude|searchAds.items[0].location.coordinates.latitude",
+        "longitude": "ad.location.coordinates.longitude|raw_details.longitude|searchAds.items[0].location.coordinates.longitude",
+        "address": {
+          "path": "ad.location.address.street.name|raw_details.address|searchAds.items[0].location.address.street.name",
+          "transform": "clean_street"
+        },
+        "city": "ad.location.address.city.name|raw_details.city|searchAds.items[0].location.address.city.name",
+        "street": {
+          "path": "ad.location.address.street.name|raw_details.street|searchAds.items[0].location.address.street.name",
+          "transform": "clean_street"
+        },
+        "region": "ad.location.address.district.name|raw_details.region|searchAds.items[0].location.address.district.name",
+        "geo_point": {
+          "lat": "ad.location.coordinates.latitude|raw_details.latitude|searchAds.items[0].location.coordinates.latitude",
+          "lon": "ad.location.coordinates.longitude|raw_details.longitude|searchAds.items[0].location.coordinates.longitude"
+        },
+        "status": "ad.status|raw_details.status",
+        "delivery_raw": "ad.topInformation|raw_details.delivery_raw",
+        "delivery_fallback_quarter": "ad.investmentEstimatedDelivery.quarter|raw_details.delivery_quarter",
+        "delivery_fallback_year": "ad.investmentEstimatedDelivery.year|raw_details.delivery_year",
+        "free_from": "props.pageProps.ad.paginatedUnits.items[*].characteristics[key=free_from].value|ad.paginatedUnits.items[*].characteristics[key=free_from].value",
+        "images": {
+          "path": "ad.images|raw_details.image_urls|searchAds.items[0].images",
+          "transform": "oto_gallery_to_flat_list"
+        },
+        "url": "props.pageProps.ad.url|ad.url|url|searchAds.items[0].url",
+        "developer_url": "props.pageProps.ad.agency.url|ad.agency.url|agency.url|raw_details.developer_url|searchAds.items[0].agency.url",
+        "owner_name": "props.pageProps.ad.owner.name|ad.owner.name|owner.account.name|owner.name|raw_details.owner_name|searchAds.items[0].owner.name",
+        "hash_id": {
+          "path": "props.pageProps.ad.url|ad.url|url|props.pageProps.ad.slug|ad.slug|raw_details.slug|searchAds.items[0].slug",
+          "regex": "-ID([A-Za-z0-9]+)"
+        },
+        "segment": {
+          "evaluate_signals": {
+            "commercial": {
+              "path": "ad.target.categoryId",
+              "regex": "501"
+            },
+            "apartments": {
+              "path": "ad.target.categoryId",
+              "regex": "11"
+            },
+            "houses": {
+              "path": "ad.target.categoryId",
+              "regex": "13"
+            }
+          },
+          "fallback": "investment"
+        },
+        "transaction_type": {
+          "evaluate_signals": {
+            "rent": {
+              "path": "ad.target.MarketType",
+              "regex": "rent"
+            }
+          },
+          "fallback": "sale"
+        },
+        "delivery_date": {
+          "path": "ad.topInformation",
+          "transform": "oto_delivery_date"
+        },
+        "amenities": {
+          "path": ".",
+          "transform": "oto_extract_amenities"
+        },
+        "investment_slug": "props.pageProps.ad.slug|ad.slug|raw_details.slug|searchAds.items[0].slug",
+        "developer": "props.pageProps.ad.agency.name|ad.agency.name|agency.name|agency_name",
+        "website": "props.pageProps.ad.url|ad.url|url|searchAds.items[0].url",
+        "location.address": {
+          "path": "ad.location.address.street.name|raw_details.address|searchAds.items[0].location.address.street.name",
+          "transform": "clean_street"
+        },
+        "location.city": {
+          "path": "props.pageProps.ad.location.reverseGeocoding.locations|ad.location.reverseGeocoding.locations|ad.location.address.city.name|raw_details.city|searchAds.items[0].location.address.city.name",
+          "transform": "oto_extract_city"
+        },
+        "location.district": {
+          "path": "props.pageProps.ad.location.reverseGeocoding.locations|ad.location.reverseGeocoding.locations|ad.location.address.district.name|raw_details.region|searchAds.items[0].location.address.district.name",
+          "transform": "oto_extract_district"
+        },
+        "location.coords": {
+          "path": ".",
+          "transform": "oto_extract_coords_as_array"
+        },
+        "specifications.units_count": "props.pageProps.ad.target.Number_of_properties|ad.target.Number_of_properties|raw_details.properties_count",
+        "specifications.ceiling_height_min": {
+          "path": "ad.characteristics[key=ceiling_height].value|raw_details.ceiling_height_min",
+          "transform": "cm_to_m"
+        },
+        "specifications.ceiling_height_max": {
+          "path": "ad.characteristics[key=ceiling_height].value|raw_details.ceiling_height_max",
+          "transform": "cm_to_m"
+        },
+        "specifications.delivery_date": {
+          "path": "ad.topInformation",
+          "transform": "oto_delivery_date"
+        },
+        "specifications.delivery_quarter": "ad.investmentEstimatedDelivery.quarter|raw_details.delivery_quarter",
+        "specifications.delivery_year": "ad.investmentEstimatedDelivery.year|raw_details.delivery_year",
+        "specifications.free_from": "props.pageProps.ad.paginatedUnits.items[*].characteristics[key=free_from].value|ad.paginatedUnits.items[*].characteristics[key=free_from].value",
+        "specifications.segment": {
+          "evaluate_signals": {
+            "commercial": {
+              "path": "ad.target.categoryId",
+              "regex": "501"
+            },
+            "apartments": {
+              "path": "ad.target.categoryId",
+              "regex": "11"
+            },
+            "houses": {
+              "path": "ad.target.categoryId",
+              "regex": "13"
+            }
+          },
+          "fallback": "investment"
+        },
+        "financials.price_min": {
+          "path": "props.pageProps.ad.target.Price|ad.target.Price|raw_details.price_min|searchAds.items[0].price.value",
+          "transform": "to_float"
+        },
+        "financials.price_m2_min": {
+          "path": "ad.characteristics[key=price_per_m].value|raw_details.price_m2_min",
+          "transform": "to_float"
+        },
+        "financials.price_m2_max": {
+          "path": "ad.characteristics[key=price_per_m].value|raw_details.price_m2_max",
+          "transform": "to_float"
+        },
+        "image_urls": {
+          "path": "ad.images|raw_details.image_urls|searchAds.items[0].images",
+          "transform": "oto_gallery_to_flat_list"
+        }
+      },
+      "developer": {
+        "id": "advertiser.id|agency.id|owner.id|data.searchAds.items[0].agency.id",
+        "slug": {
+          "path": "owner.account.attributes.slug|owner.account.slug|data.searchAds.items[0].agency.slug|advertiser.slug|agency.slug",
+          "regex": "^(.*?)(?:-ID[A-Za-z0-9]+)?$"
+        },
+        "name": "owner.account.name",
+        "description": {
+          "path": "owner.account.attributes.description|owner.description|description",
+          "transform": "strip_html"
+        },
+        "website": "owner.account.attributes.website|owner.website|website",
+        "phone": {
+          "path": "owner.account.phones|owner.phones|phones",
+          "transform": "clean_phone"
+        },
+        "email": {
+          "path": "owner.account.email|owner.email|email",
+          "transform": "extract_first_item"
+        },
+        "city": "owner.account.address.city.name|owner.address.city|address.city",
+        "street": "owner.account.address.street.name|owner.address.street|address.street",
+        "postal_code": "owner.account.address.postalCode|owner.address.postalCode|address.postal_code",
+        "address": "owner.account.address.street.name|owner.address.street",
+        "logo_url": "owner.account.attributes.logoUrl|owner.logoUrl|logo",
+        "active_investments": "owner.account.metrics.activeAds|owner.metrics.activeAds|active_investments",
+        "nip": "owner.account.attributes.nip|owner.nip|nip",
+        "krs": "owner.account.attributes.krs|owner.krs|krs",
+        "facebook_url": {
+          "path": "owner.account.attributes.socialMedia|owner.socialMedia|socials",
+          "transform": "extract_facebook"
+        },
+        "instagram_url": {
+          "path": "owner.account.attributes.socialMedia|owner.socialMedia|socials",
+          "transform": "extract_instagram"
+        },
+        "youtube_url": {
+          "path": "owner.account.attributes.socialMedia|owner.socialMedia|socials",
+          "transform": "extract_youtube"
+        },
+        "linkedin_url": {
+          "path": "owner.account.attributes.socialMedia|owner.socialMedia|socials",
+          "transform": "extract_linkedin"
+        }
+      }
+    },
+    "to": {
+      "name": "TabelaOfert",
+      "investment": {
+        "id": {
+          "path": "url|to_url",
+          "regex": ",i(\\d+)"
+        },
+        "numeric_id": "to_id",
+        "slug": {
+          "path": "url|to_url|investment_slug",
+          "regex": "inwestycja/([^,]+)"
+        },
+        "name": "name",
+        "url": "url|to_url",
+        "developer_id": {
+          "path": "brand.logo",
+          "regex": "\\/(\\d+)-"
+        },
+        "developer_name": "brand.name|developer_name",
+        "developer_slug": "developer_slug",
+        "units_count": "offers.offerCount|properties_count",
+        "price_min": {
+          "path": "offers.lowPrice|price_min",
+          "transform": "to_float"
+        },
+        "price_max": {
+          "path": "offers.highPrice|price_max",
+          "transform": "to_float"
+        },
+        "price_m2_min": {
+          "path": "offers.pricePerSqm",
+          "transform": "to_float",
+          "unit": "PLN/m2"
+        },
+        "price_m2_max": {
+          "path": "offers.pricePerSqm",
+          "transform": "to_float",
+          "unit": "PLN/m2"
+        },
+        "ceiling_height_min": {
+          "path": "additionalProperty[name=Wysokość mieszkania].value|additionalProperty[name=Wys. apartamentu inwestycyjnego].value",
+          "transform": "cm_to_m",
+          "unit": "m"
+        },
+        "ceiling_height_max": {
+          "path": "additionalProperty[name=Wysokość mieszkania].value|additionalProperty[name=Wys. apartamentu inwestycyjnego].value",
+          "transform": "cm_to_m",
+          "unit": "m"
+        },
+        "latitude": "_raw_mapa.data.center.y|latitude",
+        "longitude": "_raw_mapa.data.center.x|longitude",
+        "address": "_extracted_location.address|address",
+        "city": "_extracted_location.city|city",
+        "street": {
+          "path": "_extracted_location.street|address",
+          "transform": "clean_street"
+        },
+        "region": "_extracted_location.region|region",
+        "brand_klient_id": "brand.klientId",
+        "publisher_klient_id": "publisher.klientId",
+        "klient_id": "klientId|klient_id",
+        "offers_list": "offers.offers",
+        "segment": {
+          "evaluate_signals": {
+            "commercial": {
+              "path": "url",
+              "regex": "lokale-uzytkowe"
+            },
+            "apartments": {
+              "path": "url",
+              "regex": "mieszkania-na-sprzedaz"
+            },
+            "houses": {
+              "path": "url",
+              "regex": "domy-na-sprzedaz"
+            }
+          },
+          "fallback": "investment"
+        },
+        "transaction_type": {
+          "evaluate_signals": {
+            "rent": {
+              "path": "url",
+              "regex": "na-wynajem"
+            }
+          },
+          "fallback": "sale"
+        },
+        "amenities": {
+          "path": "additionalProperty",
+          "transform": "to_extract_amenities"
+        },
+        "image_urls": {
+          "path": "_raw_gallery_urls"
+        }
+      },
+      "developer": {
+        "id": {
+          "path": "klientId|klient_id|identifier|props.pageProps.klientId|props.pageProps.developer.id|@id|url|logo_url|logo",
+          "regex": "(?:,i(\\d+)|,(\\d+)-/|^(\\d+)$)"
+        },
+        "slug": {
+          "path": "slug|kryterium|@id|url",
+          "regex": "deweloperzy/([^/?#]+)|^([^/?#]+)$"
+        },
+        "name": "name|nazwa",
+        "description": {
+          "path": "description|opis",
+          "transform": "strip_html"
+        },
+        "website": "url|website",
+        "phone": {
+          "path": "telephone|contactPoint.telephone",
+          "transform": "clean_phone"
+        },
+        "email": {
+          "path": "email|contactPoint.email",
+          "transform": "extract_first_item"
+        },
+        "city": "address.addressLocality",
+        "street": "address.streetAddress",
+        "postal_code": "address.postalCode",
+        "address": "address.streetAddress",
+        "logo_url": "logo.url|logo_url|logo",
+        "active_investments": "active_investments|investments_count",
+        "nip": "taxID|nip",
+        "krs": "krs",
+        "facebook_url": {
+          "path": "sameAs|social_media",
+          "transform": "extract_facebook"
+        },
+        "instagram_url": {
+          "path": "sameAs|social_media",
+          "transform": "extract_instagram"
+        },
+        "youtube_url": {
+          "path": "sameAs|social_media",
+          "transform": "extract_youtube"
+        },
+        "linkedin_url": {
+          "path": "sameAs|social_media",
+          "transform": "extract_linkedin"
+        }
+      }
+    }
+  }
+}
