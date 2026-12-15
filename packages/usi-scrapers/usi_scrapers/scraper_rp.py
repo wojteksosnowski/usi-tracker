@@ -304,15 +304,23 @@ def scrape_rynek_pierwotny(offer_id: str, fetcher: Fetcher, url: str = None) -> 
         for item in gallery:
             img_url = item.get("image_url") or item.get("image", {}).get("g_img_1500")
             if img_url:
+                if "thumbs.propertygroup.pl" in img_url and "?" not in img_url:
+                    img_url = f"{img_url}?format=auto&width=1500"
                 gallery_urls.append(img_url)
     
     rp_mapping = get_mapping("rp", "investment")
     
     main_image = resolve_path(details, rp_mapping.get("main_image"))
-    if main_image:
-        main_img_500 = main_image.get("m_img_500") if isinstance(main_image, dict) else None
-        if main_img_500:
-            gallery_urls.insert(0, main_img_500)
+    main_img_url = (
+        main_image.get("m_img_500")
+        if isinstance(main_image, dict)
+        else details.get("main_image_url")
+    )
+    if main_img_url:
+        if "thumbs.propertygroup.pl" in main_img_url and "?" not in main_img_url:
+            main_img_url = f"{main_img_url}?format=auto&width=1500"
+        if main_img_url not in gallery_urls:
+            gallery_urls.insert(0, main_img_url)
         
     def get_val(data, key, default=None):
         if not data or key not in data:

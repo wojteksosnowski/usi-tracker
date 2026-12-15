@@ -226,6 +226,11 @@ def handle_request(req: Dict[str, Any], base_dir: Path = ROOT_DIR) -> Optional[D
                     refresh_on_404=args.get("refresh_on_404", True),
                     base_dir=base_dir,
                 )))
+            if name == "diagnose_ui_images":
+                return _json_response(req_id, _tool_result(diagnose_ui_images(
+                    args["system_id"],
+                    base_dir=base_dir,
+                )))
             return _json_error(req_id, -32601, f"Unknown tool: {name}")
         except Exception as e:
             return _json_response(req_id, _tool_result(str(e), is_error=True))
@@ -311,6 +316,72 @@ def repair_missing_images_batch(limit: int = 20, refresh_on_404: bool = True, ba
     results = [repair_investment_images(sid, refresh_on_404=refresh_on_404, base_dir=base_dir) for sid in targets]
     repaired = sum(1 for r in results if r.get("images_count", 0) > 0)
     return {"processed": len(results), "repaired": repaired, "results": results}
+
+
+def diagnose_ui_images(system_id: str, base_dir: Path | None = None) -> dict[str, Any]:
+    """Full-stack diagnostic for UI image serving: disk -> load_investment -> Flask API -> /api/image."""
+    from python_worker.services.investment_identity import InvestmentIdentityResolver
+    from python_worker.services.investment_loader import load_investment
+
+    root = base_dir or Path(__file__).resolve().parent.parent
+    data_dir = root / "Public" / "USIdata"
+    public_usi_dir = root / "Public" / "USI"
+
+    identity = InvestmentIdentityResolver(data_dir, public_usi_dir)
+    resources = identity.get_investment_resources(system_id)
+    if not resources:
+        return {"error": f"Investment {system_id} not found"}
+
+    anchor_path = resources.get("files", {}).get("anchor")
+    usi_data = json.loads(anchor_path.read_text(encoding="utf-8")) if anchor_path and anchor_path.exists() else {}
+    img_dir = resources.get("images_dir")
+    disk_files = (
+        [{"name": p.name, "size": p.stat().st_size} for p in sorted(img_dir.iterdir()) if p.is_file()]
+        if img_dir and img_dir.is_dir()
+        else []
+    )
+
+    loaded = load_investment(system_id, data_dir=data_dir, public_usi_dir=public_usi_dir, fast_index=False) or {}
+
+    api_inv_status = None
+    api_photos = []
+    api_img_status = None
+    api_img_content_type = None
+    try:
+        from python_worker.ui_server import app
+        client = app.test_client()
+        resp = client.get(f"/api/investment/{system_id}")
+        api_inv_status = resp.status_code
+        if resp.status_code == 200:
+            payload = resp.get_json() or {}
+            api_photos = payload.get("photos", [])
+            if api_photos:
+                img_resp = client.get(api_photos[0])
+                api_img_status = img_resp.status_code
+                api_img_content_type = img_resp.content_type
+    except Exception as exc:
+        api_inv_status = f"error: {exc}"
+
+    return {
+        "system_id": system_id,
+        "disk_json": {
+            "images_count": usi_data.get("images_count", 0),
+            "image_paths": usi_data.get("image_paths", []),
+            "image_urls_count": len(usi_data.get("image_urls") or []),
+        },
+        "disk_files": disk_files,
+        "loader": {
+            "images_count": loaded.get("images_count", 0),
+            "photos": loaded.get("photos", []),
+        },
+        "flask_api": {
+            "investment_status": api_inv_status,
+            "photos_count": len(api_photos),
+            "first_photo_url": api_photos[0] if api_photos else None,
+            "image_status": api_img_status,
+            "image_content_type": api_img_content_type,
+        },
+    }
 
 
 def main() -> None:
