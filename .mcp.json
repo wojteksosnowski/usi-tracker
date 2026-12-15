@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "usi-tracker-diagnostics": {
+      "command": "./venv/bin/python",
+      "args": ["-m", "python_worker.mcp_server"]
+    }
+  }
+}
