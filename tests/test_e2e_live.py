@@ -98,10 +98,12 @@ def test_live_scrapers_api_direct(scraper_config, scraper_fetcher, portal):
 
 
 @pytest.mark.live
-def test_live_e2e_pipeline_downloads_images(tmp_path):
-    """Real E2E test (no mocks): discover 1 RP item, run InvestmentSyncService.process_batch, verify images on disk."""
+@pytest.mark.parametrize("portal", ["rp", "oto", "to"])
+def test_live_e2e_pipeline_downloads_images(tmp_path, portal):
+    """Real E2E test (no mocks): discover 1 item per portal, run InvestmentSyncService.process_batch, verify images on disk and in loader."""
     from python_worker.services.investment_sync import InvestmentSyncService
     from python_worker.services.investment_identity import InvestmentIdentityResolver
+    from python_worker.services.investment_loader import load_investment
     from python_worker.developer_manager import DeveloperManager
     from python_worker.investment_repository import InvestmentRepository
 
@@ -118,17 +120,20 @@ def test_live_e2e_pipeline_downloads_images(tmp_path):
     sync = InvestmentSyncService(identity, data_dir, usi_dir, dm, repo)
     sync.gateway._config.public_dir = tmp_path / "Public"
 
-    items = sync.gateway.discover_investments("rp", limit=1)
-    assert items, "No RP investments discovered"
+    items = sync.gateway.discover_investments(portal, limit=1)
+    assert items, f"No {portal} investments discovered"
 
-    saved = sync.process_batch("rp", [items[0]])
-    assert saved == 1, f"Expected 1 saved investment, got {saved}"
+    saved = sync.process_batch(portal, [items[0]])
+    assert saved == 1, f"Expected 1 saved investment for {portal}, got {saved}"
 
     usi_files = list(data_dir.rglob("usi_*.json"))
-    assert usi_files, "No usi_*.json created"
+    assert usi_files, f"No usi_*.json created for {portal}"
     usi_data = json.loads(usi_files[0].read_text(encoding="utf-8"))
-    assert usi_data.get("image_urls"), "image_urls is empty"
-    assert usi_data.get("image_paths"), "image_paths is empty"
+    assert usi_data.get("image_urls"), f"{portal}: image_urls is empty"
+    assert usi_data.get("image_paths"), f"{portal}: image_paths is empty"
 
     img_files = [p for p in usi_dir.rglob("*") if p.is_file() and p.stat().st_size > 0]
-    assert img_files, "No non-empty image files saved on disk"
+    assert img_files, f"{portal}: No non-empty image files saved on disk"
+
+    loaded = load_investment(usi_file=usi_files[0], data_dir=data_dir, public_usi_dir=usi_dir, fast_index=False)
+    assert loaded and loaded.get("photos"), f"{portal}: load_investment returned no photos for UI"
