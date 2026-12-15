@@ -46,16 +46,14 @@ obsługa błędów, testy). Poniżej to, co zostało. Szczegóły historyczne: `
 Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), indeks deweloperów w jednym module
 (`developer_index`, w tym `get_shared_developer_index`), ścieżka i prefiks mastera w `config`, usunięte martwe
 `MatchingService`, `_inv_matches_dev`, `find_by_portal_id`, legacy `InvestmentGroupService` + `POST /investments/group-records`.
-- [ ] **Dane: osierocone `usi_dev_id` (wymaga Twojej zgody na zapis w `USIdata`).** Niezależny skan plików `USIdev`:
-      878 rekordów (572 różne id) ma `usi_dev_id`, którego nie ma w żadnym pliku dewelopera. Zrobione (za zgodą): 18 plików
-      z hashowym id Otodom (kopia: `../usi-tracker-archive/usidata-orphan-dev-fix-*`, manifest w środku). Ich starsze
-      rodzeństwo (numeryczne id Otodom, ten sam `usi_inv_id`) nadal wskazuje osierocone id i to je czyta indeks.
-      Suchy przebieg dla całej reszty (id dewelopera z `developer_id` w `raw_*.json` obok rekordu, wyszukanie po ID):
-      - **447** do naprawy, id z raw wskazuje istniejącego dewelopera i slug się zgadza: `../usi-tracker-archive/usidata-dangling-dev-plan/plan-447-apply.json`
-      - **386** deweloper o tym id portalu nie istnieje w `USIdev` (trzeba go zarejestrować, nie przepiąć)
-      - **7** id z raw wskazuje dewelopera o innym slugu (ocena ręczna), **13** raw bez id dewelopera, **25** brak raw
-      - lista niezastosowanych (431): `.../hold-431-not-applied.json`
-      Zastosowanie planu = zmiana jednego pola `usi_dev_id` w 447 plikach + jeden zapis `_index.json` (po kopii zapasowej obu).
+- [x] **Dane: osierocone `usi_dev_id` — naprawione za zgodą 455 z 878** (kopie + manifesty w `../usi-tracker-archive/`:
+      `usidata-orphan-dev-fix-*` 18, `usidata-dangling-dev-fix-2026…005714` 447, `usidata-dangling-dev-fix-sibling-*` 8;
+      zmieniane tylko pole `usi_dev_id`, jeden zapis `_index.json` po kopii). Pozostaje **423 rekordów** z id wskazującym
+      nieistniejącego dewelopera, bez jednoznacznego dowodu (plan/lista: `../usi-tracker-archive/usidata-dangling-dev-plan/`):
+      - 302 dewelopera o id portalu z raw nie ma w `USIdev` → trzeba go zarejestrować (nowe rekordy w `USIdev`), nie przepinać
+      - 78 portalu TO (raw ma id, brak dewelopera), 23 bez raw, 13 raw bez id dewelopera, 7 slug się nie zgadza
+- [ ] **Dane: 1920 rekordów w `USIdata` w ogóle nie ma `usi_dev_id`** (z 9498). Nie badane; `_build_index_entry` próbuje je
+      uzupełnić z `sources`, ale większość ma tylko id oferty. Rozważyć uzupełnienie z `raw_*.json` jak wyżej (ID-only).
 - [ ] **Dane: 4 pliki legacy `master_IM-*.json`** w `USIdata/` (stary format po usuniętym `InvestmentGroupService`);
       aplikacja ich nie czyta (prawdziwe mastery: `USImaster/inv_master_*.json`, 829). Sprawdzić, czy wskazują grupy
       nieobecne w `USImaster/`, i zdecydować: przenieść do nowego formatu albo usunąć.
