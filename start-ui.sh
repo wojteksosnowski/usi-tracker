@@ -39,17 +39,17 @@ install_requirements() {
 if $UPDATE_DEPS; then
   echo "→ Aktualizuję wszystkie dependencies w środowisku wirtualnym..."
   install_requirements "$VENV/bin/pip" "--upgrade"
-  if [ -d "$SCRIPT_DIR/../usi-scrapers" ]; then
+  if [ -d "$SCRIPT_DIR/packages/usi-scrapers" ]; then
     echo "→ Instaluję lokalny pakiet usi-scrapers w trybie edycji..."
-    "$VENV/bin/pip" install -e "$SCRIPT_DIR/../usi-scrapers"
+    "$VENV/bin/pip" install -e "$SCRIPT_DIR/packages/usi-scrapers"
   else
-    echo "⚠️ Ostrzeżenie: Katalog ../usi-scrapers nie istnieje. Pomijam aktualizację usi-scrapers."
+    echo "⚠️ Ostrzeżenie: Katalog packages/usi-scrapers nie istnieje. Pomijam aktualizację usi-scrapers."
   fi
 elif ! "$VENV/bin/python3" -c "import flask" 2>/dev/null; then
   echo "→ Instaluję brakujące zależności..."
   install_requirements "$VENV/bin/pip" "-q"
-  if [ -d "$SCRIPT_DIR/../usi-scrapers" ]; then
-    "$VENV/bin/pip" install -e "$SCRIPT_DIR/../usi-scrapers"
+  if [ -d "$SCRIPT_DIR/packages/usi-scrapers" ]; then
+    "$VENV/bin/pip" install -e "$SCRIPT_DIR/packages/usi-scrapers"
   fi
 fi
 
