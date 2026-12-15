@@ -31,7 +31,7 @@ def _resolve_usi_dev_id_for_raw(raw: dict, base_path: Path, dev_id_map: dict = N
             logger.debug(f"Failed fallback developer resolution: {e}")
             return None
 
-    return resolve_usi_dev_id(sources, find_developer, dev_id_map)
+    return resolve_usi_dev_id(sources, find_developer, dev_id_map, raw.get("usi_inv_id"))
 
 def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: dict = None) -> Optional[dict]:
     """

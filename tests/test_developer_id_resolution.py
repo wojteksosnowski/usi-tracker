@@ -86,3 +86,22 @@ def test_master_resolves_from_the_configured_public_tree(isolated_runtime):
     res = resolver.get_investment_resources("IM-0042")
     assert res["type"] == "master" and res["files"]["anchor"] == master_dir / "inv_master_IM-0042.json"
     assert resolver.get_investment_resources("IM-9999") is None
+
+
+def test_legacy_records_whose_source_id_is_the_vendor_id_still_resolve(dm, isolated_runtime):
+    """Older records keep the vendor id in sources.rp.id (real example: usi_rp_19290 has id 1065 = its developer).
+    That id differs from the record's own offer id, so it may be used; an id equal to the own offer id may not."""
+    from python_worker.investment_index import _resolve_usi_dev_id_for_raw
+    from python_worker.services.investment_loader import InvestmentLoaderService
+
+    base = isolated_runtime["public"].parent
+    legacy = {"usi_inv_id": "rp_19290", "sources": {"rp": {"id": "3797"}}}       # 3797 = DEV-RP's vendor id, offer is 19290
+    own = {"usi_inv_id": "rp_3797", "sources": {"rp": {"id": "3797"}}}           # offer happens to be numbered 3797
+    assert _resolve_usi_dev_id_for_raw(legacy, base) == "DEV-RP"
+    assert _resolve_usi_dev_id_for_raw(own, base) is None
+
+    loader = InvestmentLoaderService(data_dir=isolated_runtime["data_dir"], public_usi_dir=isolated_runtime["usi_dir"])
+    loader._dev_manager = dm
+    assert loader._resolve_usi_dev_id(legacy) == "DEV-RP"
+    assert loader._resolve_usi_dev_id(own) is None
+    assert loader._resolve_usi_dev_id({"sources": {"rp": {"id": "3797"}}}) is None   # unknown own id -> never guess

@@ -135,7 +135,8 @@ class InvestmentLoaderService:
             self._dev_manager = DeveloperManager(self.data_dir, self.data_dir.parent / "USIdev")
 
         from python_worker.services.developer_id_resolution import resolve_usi_dev_id
-        return resolve_usi_dev_id(usi_data.get("sources"), self._dev_manager.find_developer_by_id)
+        return resolve_usi_dev_id(usi_data.get("sources"), self._dev_manager.find_developer_by_id,
+                                  usi_inv_id=usi_data.get("usi_inv_id"))
 
     def load_investment(
         self,

@@ -42,12 +42,23 @@ obsługa błędów, testy). Poniżej to, co zostało. Szczegóły historyczne: `
       Zachowanie dla `developer_indexer` i `portal_matcher` sprawdzone tylko testami jednostkowymi — przejść `-m live` / rebuild na realnych danych.
 - [ ] `config.py`: `load_dotenv` i tworzenie katalogów nadal przy imporcie; docelowo obiekt `Settings` tworzony w punkcie wejścia.
 
-## Duplikaty i architektura (faza 5 — w toku, patrz commity)
-- [ ] `developer_index.py` (moduł) vs `developer_indexer.py` (klasa).
-- [ ] Logika merge rozproszona: `developer_merge_manager`, `investment_merger`, `investment_group_service`, `developer_manager`.
-- [ ] Dwa resolvery `usi_dev_id` (`investment_index._resolve_usi_dev_id_for_raw`, `services/investment_loader._resolve_usi_dev_id`)
-      oraz `developer_repository._inv_matches_dev` vs `services/matching_service.is_match`.
-- [ ] Prywatne nazwy używane między modułami (`_usi_master_dir`, `MASTER_FILE_PREFIX` z `investment_merger.py`) — uczynić publicznymi.
+## Duplikaty i architektura (faza 5 — zrobiona w większości)
+Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), indeks deweloperów w jednym module
+(`developer_index`, w tym `get_shared_developer_index`), ścieżka i prefiks mastera w `config`, usunięte martwe
+`MatchingService`, `_inv_matches_dev`, `find_by_portal_id`, legacy `InvestmentGroupService` + `POST /investments/group-records`.
+- [ ] **Dane: 18 inwestycji z osieroconym `usi_dev_id`** (wskazuje dewelopera, którego nie ma w `USIdev`, np. `DEV-41721`,
+      `DEV-41748`, `DEV-41821`, `DEV-41919`, `DEV-42241`), a `vendor_id`/`agency_id` z `sources` wskazuje istniejącego
+      dewelopera. Naprawa = przeliczyć `usi_dev_id` z `sources` (skan całej bazy, wypisać zmiany, dopiero potem zapis).
+- [ ] **Dane: 4 pliki legacy `master_IM-*.json`** w `USIdata/` (stary format po usuniętym `InvestmentGroupService`);
+      aplikacja ich nie czyta (prawdziwe mastery: `USImaster/inv_master_*.json`, 829). Sprawdzić, czy wskazują grupy
+      nieobecne w `USImaster/`, i zdecydować: przenieść do nowego formatu albo usunąć.
+- [ ] `investment_merger.py`: lokalne `_atomic_write` / `_read_json` dublują `write_json_atomically` i istniejące czytniki.
+- [ ] `investment_index.py` liczy ścieżkę mastera od `DROPBOX_PATH` (2 miejsca), reszta kodu od `PUBLIC_USI_DIR`
+      (`config.usi_master_dir()`); w testach `DROPBOX_PATH` nie jest izolowany. Wymaga spójnej bazy ścieżek względnych w `file_path`.
+- [ ] `DeveloperManager` to w ~70% cienkie delegatory do repozytorium/indexera/mergera (`developer_manager.py`) — rozważyć
+      wstrzykiwanie zależności zamiast fasady.
+- [ ] `developer_merge_manager` i `investment_merger` (scalanie deweloperów vs inwestycji) to różne domeny, nie duplikaty;
+      wspólne tylko wzorce zapisu i logów. Nie scalać.
 
 ## Skrypty i narzędzia
 - [ ] `scripts/audit_*.py`, `check_external_images.py`, `verify_local_images.py`, `verify_missing_status.py`:
