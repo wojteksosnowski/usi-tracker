@@ -18,7 +18,8 @@ class DeveloperIndexer:
 
     def __init__(self, repo):
         self.repo = repo
-        self.counters_path = Path(__file__).parent / "data" / "usi_counters.json"
+        from python_worker import config as _config
+        self.counters_path = Path(_config.COUNTERS_PATH)
 
     def rebuild_developer_index_entry(self, usi_dev_id: str) -> bool:
         """Rebuilds/upserts a single developer entry in the index."""

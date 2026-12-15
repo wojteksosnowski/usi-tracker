@@ -22,7 +22,8 @@ class DeveloperRepository:
             self.dev_raw_dir.mkdir(parents=True, exist_ok=True)
         except (PermissionError, OSError) as e:
             logger.warning(f"Note: Could not verify/create directories {self.dev_dir} or {self.dev_raw_dir} due to OS permissions. Proceeding anyway. Error: {e}")
-        self.counters_path = Path(__file__).parent / "data" / "usi_counters.json"
+        from python_worker import config as _config
+        self.counters_path = Path(_config.COUNTERS_PATH)
 
         from python_worker.config import get_shared_tech_manager
         self.tech_manager = get_shared_tech_manager()

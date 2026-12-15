@@ -56,9 +56,11 @@ def isolated_runtime(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DROPBOX_PATH", tmp_path)
     monkeypatch.setattr(config, "PUBLIC_USI_DIR", public / "USI")
     monkeypatch.setattr(config, "USI_DEV_DIR", public / "USIdev")
+    monkeypatch.setattr(config, "COUNTERS_PATH", tmp_path / "usi_counters.json")   # never bump the real id counters
     for name in ("_cached_tech_manager", "_cached_config", "_cached_fetcher", "_cached_gateway", "_cached_repo"):
         monkeypatch.setattr(config, name, None)
     monkeypatch.setattr(idx_mod.InvestmentIndex, "_instance", None)
     monkeypatch.setattr(dev_idx_mod, "_global_identifiers_cache", None)
     monkeypatch.setattr(dev_idx_mod, "_shared_index_instance", None)
+    monkeypatch.setattr(dev_idx_mod.DeveloperIndexer, "_dev_id_cache", None)   # class-level cache shared by instances
     return {"public": public, "data_dir": data_dir, "usi_dir": public / "USI"}

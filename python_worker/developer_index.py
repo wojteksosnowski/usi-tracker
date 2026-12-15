@@ -124,23 +124,26 @@ def rebuild(data_dir: Path, dev_dir: Path) -> int:
 
 _dev_index_cache = None
 _dev_index_cache_mtime = 0
+_dev_index_cache_path = None
 
 def load(dev_dir: Path) -> list[dict] | None:
     """
     Returns list of developer entries from index, or None if index doesn't exist.
     """
-    global _dev_index_cache, _dev_index_cache_mtime
+    global _dev_index_cache, _dev_index_cache_mtime, _dev_index_cache_path
     path = _index_path(dev_dir)
     if not path.exists():
         return None
     try:
         mtime = path.stat().st_mtime
-        if _dev_index_cache is not None and mtime == _dev_index_cache_mtime:
+        # The cache is valid only for the same index file AND the same mtime (another dev_dir may share an mtime).
+        if _dev_index_cache is not None and mtime == _dev_index_cache_mtime and path == _dev_index_cache_path:
             return _dev_index_cache
-            
+
         index = json.loads(path.read_text(encoding="utf-8"))
         _dev_index_cache = index.get("entries", [])
         _dev_index_cache_mtime = mtime
+        _dev_index_cache_path = path
         return _dev_index_cache
     except Exception as e:
         logger.warning(f"Could not read developer index: {e}")
@@ -193,9 +196,10 @@ def upsert(data_dir: Path, dev_dir: Path, dev_slug: str, usi_dev_id: str) -> boo
         
         _write_atomic(path, index)
         
-        global _dev_index_cache, _dev_index_cache_mtime
+        global _dev_index_cache, _dev_index_cache_mtime, _dev_index_cache_path
         _dev_index_cache = None
         _dev_index_cache_mtime = 0
+        _dev_index_cache_path = None
         
         _notify_change()
         return True

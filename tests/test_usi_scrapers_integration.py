@@ -1,69 +1,42 @@
-import pytest
+"""TechnicalDataManager against a real on-disk layout in tmp_path (no mocks)."""
+import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-from python_worker.config import get_scraper_config
+
+import pytest
 from usi_scrapers.manager import TechnicalDataManager
+from usi_scrapers.models import ScraperConfig
 
-def test_technical_data_manager_initialization():
-    """Verify that TechnicalDataManager initializes correctly with tracker config."""
+from python_worker.config import USI_DATA_DIR, get_scraper_config
+
+
+def test_tracker_config_points_the_library_at_the_tracker_public_dir():
     config = get_scraper_config()
-    manager = TechnicalDataManager(config)
-    
-    assert manager.config == config
-    assert manager.resolver is not None
-
-def test_investment_path_resolution_with_mock():
-    """Verify path resolution using portal and portal_id via mock."""
-    config = get_scraper_config()
-    manager = TechnicalDataManager(config)
-    
-    portal = "rp"
-    portal_id = "12345"
-    dev_slug = "dev-test"
-    inv_slug = "inv-test"
-    
-    # Mock the resolver to return our slugs
-    manager.resolver.lookup_investment = MagicMock(return_value=(dev_slug, inv_slug))
-    
-    expected_path = config.public_dir / "USIdata" / dev_slug / inv_slug
-    
-    path = manager.get_investment_path(portal, portal_id)
-    assert path == expected_path
-    manager.resolver.lookup_investment.assert_called_once_with(portal, portal_id)
-
-def test_image_path_resolution_with_mock():
-    """Verify image path resolution using portal and portal_id via mock."""
-    config = get_scraper_config()
-    manager = TechnicalDataManager(config)
-    
-    portal = "oto"
-    portal_id = "abc-789"
-    dev_slug = "dev-test"
-    inv_slug = "inv-test"
-    
-    manager.resolver.lookup_investment = MagicMock(return_value=(dev_slug, inv_slug))
-    
-    expected_path = config.public_dir / "USI" / dev_slug / inv_slug
-    
-    path = manager.get_image_path(portal, portal_id)
-    assert path == expected_path
-
-def test_raw_data_filename_standard():
-    """Verify that raw data paths follow the standard when resolved via TechnicalDataManager."""
-    config = get_scraper_config()
-    manager = TechnicalDataManager(config)
-
-    portal = "oto"
-    portal_id = "123"
-    dev_slug = "dev-test"
-    inv_slug = "inv-123"
-    
-    manager.resolver.lookup_investment = MagicMock(return_value=(dev_slug, inv_slug))
-
-    # We test that get_investment_path returns a valid Path for a given portal and id
-    # The exact filename is handled inside save_raw, but the directory is what we resolve
-    inv_dir = manager.get_investment_path(portal, portal_id)
-    assert isinstance(inv_dir, Path)
-    assert str(portal_id) in str(inv_dir)
+    assert Path(config.public_dir) == Path(USI_DATA_DIR).parent
+    assert TechnicalDataManager(config).resolver is not None
 
 
+@pytest.fixture
+def layout(tmp_path):
+    public = tmp_path / "Public"
+    for portal, pid, dev, inv in [("rp", "12345", "dev-a", "inv-a"), ("oto", "abc-789", "dev-b", "inv-b")]:
+        d = public / "USIdata" / dev / inv
+        d.mkdir(parents=True)
+        (d / f"raw_{portal}_{pid}.json").write_text(json.dumps({"id": pid}), encoding="utf-8")
+    return public, TechnicalDataManager(ScraperConfig(public_dir=public))
+
+
+def test_investment_path_is_resolved_from_the_portal_id(layout):
+    public, manager = layout
+    assert manager.get_investment_path("rp", "12345") == public / "USIdata" / "dev-a" / "inv-a"
+    assert manager.get_investment_path("oto", "abc-789") == public / "USIdata" / "dev-b" / "inv-b"
+
+
+def test_image_path_mirrors_the_investment_path_under_usi(layout):
+    public, manager = layout
+    assert manager.get_image_path("oto", "abc-789") == public / "USI" / "dev-b" / "inv-b"
+
+
+def test_unknown_id_resolves_to_none(layout):
+    _, manager = layout
+    assert manager.get_investment_path("rp", "99999") is None
+    assert manager.get_investment_path("oto", "12345") is None      # right id, wrong portal

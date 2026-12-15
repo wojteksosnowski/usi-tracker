@@ -13,6 +13,8 @@ load_dotenv(Path(__file__).parent / ".env")
 SCRAPERAPI_KEY = os.getenv("SCRAPERAPI_KEY")
 SCRAPERAPI_LIMIT = 1000
 USAGE_STATS_PATH = Path(__file__).parent / "data" / "usage.json"
+# Global USI id counters (DEV-/INV-/DM-). Overridable so tests never touch the real counters.
+COUNTERS_PATH = Path(os.getenv("USI_COUNTERS_PATH", str(Path(__file__).parent / "data" / "usi_counters.json")))
 
 # usi-scrapers is vendored in packages/usi-scrapers and installed editable into the venv.
 # Do NOT prepend ../usi-scrapers to sys.path: it shadows the vendored copy (stale image fixes).

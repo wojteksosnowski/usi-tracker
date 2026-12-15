@@ -1,155 +1,93 @@
+"""Developer merge / ID-conflict behaviour against real files (DeveloperManager on tmp_path, no mocks)."""
 import pytest
-from unittest.mock import Mock, call
-from python_worker.developer_merge_manager import DeveloperMergeManager
+
+from python_worker import developer_index
+from python_worker.developer_manager import DeveloperManager
 from python_worker.services.developer_resolver import DeveloperResolver
+from python_worker.services.investment_identity import InvestmentIdentityResolver
+
 
 @pytest.fixture
-def mock_repo_and_indexer():
-    from pathlib import Path
-    repo = Mock()
-    indexer = Mock()
-    # Domyślne makiety zachowań repozytorium
-    repo._get_or_create_dev_master.return_value = {"merged_from": [], "dev_master_id": "DM-100"}
-    repo.data_dir = Path("/tmp/mock_data_dir")
-    return repo, indexer
+def dm(isolated_runtime):
+    dev_dir = isolated_runtime["public"] / "USIdev"
+    dev_dir.mkdir(exist_ok=True)
+    return DeveloperManager(isolated_runtime["data_dir"], dev_dir)
+
+
+def _dev(dev_id, slug, **extra):
+    return {"usi_dev_id": dev_id, "developer_slug": slug, "name": slug, "suggestions": [], **extra}
 
 
 class TestDeveloperMergeManagerRobustness:
 
-    def test_should_properly_aggregate_investments_count_and_trigger_indexer(self, mock_repo_and_indexer):
-        """
-        Krytyczny test dla Problemu 2. Verifikuje, że licznik inwestycji jest poprawnie sumowany
-        oraz czy wymuszono pełny rebuild wpisu w indeksie dla OBU deweloperów.
-        """
-        repo, indexer = mock_repo_and_indexer
-        manager = DeveloperMergeManager(repo, indexer)
+    def test_merge_makes_target_count_investments_of_both_and_refreshes_index(self, dm, isolated_runtime):
+        """investments_count is derived from real investments: after a merge the target owns both developers'
+        investments (2 + 1) and the index entries of BOTH developers are refreshed."""
+        import json
+        from pathlib import Path
+        import python_worker.investment_index as inv_index
 
-        target_dev = {
-            "usi_dev_id": "DEV-TARGET",
-            "developer_slug": "target-slug",
-            "investments_count": 5,
-            "suggestions": []
-        }
-        source_dev = {
-            "usi_dev_id": "DEV-SOURCE",
-            "developer_slug": "source-slug",
-            "investments_count": 3,
-            "suggestions": []
-        }
+        real_counters = Path(__file__).resolve().parent.parent / "python_worker" / "data" / "usi_counters.json"
+        counters_before = real_counters.read_bytes()
 
-        repo.get_developer_by_id.side_effect = lambda dev_id: {
-            "DEV-TARGET": target_dev,
-            "DEV-SOURCE": source_dev
-        }.get(dev_id)
+        data_dir, usi_dir = isolated_runtime["data_dir"], isolated_runtime["usi_dir"]
+        for inv_id, vendor in (("5001", "111"), ("5002", "111"), ("6001", "222")):
+            portal = "rp" if vendor == "111" else "oto"
+            folder = data_dir / f"dev-{vendor}" / f"inv-{inv_id}"
+            folder.mkdir(parents=True)
+            (folder / f"raw_{portal}_{inv_id}.json").write_text(json.dumps({"id": inv_id}), encoding="utf-8")
+            (folder / f"usi_{portal}_{inv_id}.json").write_text(json.dumps({
+                "usi_inv_id": f"{portal}_{inv_id}", "name": f"Inv {inv_id}",
+                "usi_dev_id": "DEV-TARGET" if vendor == "111" else "DEV-SOURCE",   # as set by the developer backfill
+                "developer_slug": f"dev-{vendor}", "investment_slug": f"inv-{inv_id}",
+                "sources": {portal: {"id": inv_id, "vendor_id" if portal == "rp" else "agency_id": vendor}},
+            }), encoding="utf-8")
+        inv_index.rebuild(data_dir, usi_dir)
 
-        # Wykonanie operacji
-        result = manager.merge_by_id("DEV-TARGET", "DEV-SOURCE")
+        dm.create_developer_file(_dev("DEV-TARGET", "target-slug", portal_mapping={"rp": {"id": "111"}}))
+        dm.create_developer_file(_dev("DEV-SOURCE", "source-slug", portal_mapping={"oto": {"agency_id": "222"}}))
+        developer_index.rebuild(dm.repo.data_dir, dm.repo.dev_dir)
+        assert DeveloperManager(data_dir, dm.repo.dev_dir).get_developer_by_id("DEV-TARGET")["investments_count"] == 2
 
-        # Aserty uniemożliwiające false-positive:
-        assert result is True, "Metoda powinna zwrócić True przy poprawnym merge"
-        
-        # 1. Sprawdzenie rygoru agregacji danych
-        assert target_dev["investments_count"] == 8, f"Oczekiwano 8 inwestycji, otrzymano: {target_dev['investments_count']}"
-        
-        # 2. Sprawdzenie zapisu stanu w warstwie persystencji
-        repo.create_developer_file.assert_has_calls([
-            call(target_dev),
-            call(source_dev)
-        ], any_order=True)
+        assert dm.merge_by_id("DEV-TARGET", "DEV-SOURCE") is True
 
-        # 3. Weryfikacja powiadomienia indeksu (Zapobiega Stale Aggregations z Problemu 2)
-        indexer.rebuild_developer_index_entry.assert_has_calls([
-            call("DEV-TARGET"),
-            call("DEV-SOURCE")
-        ], any_order=True)
+        fresh = DeveloperManager(data_dir, dm.repo.dev_dir)               # new instance: no per-repo caches
+        assert fresh.get_developer_by_id("DEV-TARGET")["investments_count"] == 3
+        by_id = {e["usi_dev_id"]: e for e in developer_index.load(dm.repo.dev_dir)}
+        assert set(by_id) == {"DEV-TARGET", "DEV-SOURCE"}
+        assert fresh.get_developer_by_id("DEV-SOURCE").get("master_id")
+        assert real_counters.read_bytes() == counters_before                # tests must not bump the real id counters
 
-    def test_should_block_merge_if_either_developer_is_marked_as_virtual(self, mock_repo_and_indexer):
-        """
-        Krytyczny test dla Problemu 4 (Backend).
-        Merge musi zostać natychmiast przerwany, jeśli choć jeden rekord to hub wirtualny.
-        """
-        repo, indexer = mock_repo_and_indexer
-        manager = DeveloperMergeManager(repo, indexer)
+    @pytest.mark.parametrize("virtual_side", ["target", "source"])
+    def test_should_block_merge_if_either_developer_is_marked_as_virtual(self, dm, virtual_side):
+        """A virtual agency hub can never be merged: refused, and nothing changes on disk."""
+        dm.create_developer_file(_dev("DEV-A", "dev-a", investments_count=1, is_virtual=virtual_side == "target"))
+        dm.create_developer_file(_dev("DEV-B", "dev-b", investments_count=2, is_virtual=virtual_side == "source"))
+        before = {i: dm.get_developer_by_id(i) for i in ("DEV-A", "DEV-B")}
 
-        # Przypadek 1: Target jest wirtualny
-        target_dev = {"usi_dev_id": "DEV-VIRTUAL", "is_virtual": True, "developer_slug": "platforma-m"}
-        source_dev = {"usi_dev_id": "DEV-NORMAL", "is_virtual": False, "developer_slug": "zwykly-dev"}
+        assert dm.merge_by_id("DEV-A", "DEV-B") is False
 
-        result = manager._do_merge(target_dev, source_dev)
-        
-        assert result is False, "Merge powinien zostać zablokowany, gdy target jest wirtualny"
-        repo.create_developer_file.assert_not_called()
-
-        # Przypadek 2: Source jest wirtualny
-        target_dev["is_virtual"] = False
-        source_dev["is_virtual"] = True
-
-        result = manager._do_merge(target_dev, source_dev)
-        
-        assert result is False, "Merge powinien zostać zablokowany, gdy source jest wirtualny"
-        repo.create_developer_file.assert_not_called()
+        for dev_id, snapshot in before.items():
+            assert dm.get_developer_by_id(dev_id) == snapshot
 
 
 class TestDeveloperResolverConflictRobustness:
 
-    def test_backfill_should_trigger_system_merge_instead_of_stealing_mapping(self, mock_repo_and_indexer):
-        """
-        Krytyczny test dla Problemu 3 ("Ciche złodziejstwo ID").
-        Jeśli nowo ujednolicona inwestycja powiązana jest z dwoma różnymi technicznie deweloperami,
-        system NIE MOŻE przepisać mapowania po cichu do jednego. Musi wywołać oficjalny proces Merge.
-        """
-        repo, indexer = mock_repo_and_indexer
-        
-        # Tworzymy Mock dla DeveloperManager który udaje repo/resolver fasadę
-        mock_dm = Mock()
-        mock_dm.repo = repo
-        mock_dm.indexer = indexer
+    def test_backfill_should_merge_instead_of_stealing_mapping(self, dm, isolated_runtime):
+        """Two different developers behind one investment (rp vendor 111 + oto agency 222) must be merged
+        through the official merge path, never silently re-mapped."""
+        dm.create_developer_file(_dev("DEV-TARGET", "target-dev", portal_mapping={"rp": {"id": "111"}}))
+        dm.create_developer_file(_dev("DEV-CONFLICT", "conflict-dev", portal_mapping={"oto": {"agency_id": "222"}}))
+        developer_index.rebuild(dm.repo.data_dir, dm.repo.dev_dir)
 
-        resolver = DeveloperResolver(developer_manager=mock_dm, identity_resolver=Mock())
+        identity = InvestmentIdentityResolver(isolated_runtime["data_dir"], isolated_runtime["usi_dir"])
+        resolver = DeveloperResolver(developer_manager=dm, identity_resolver=identity)
+        unified = {"sources": {"rp": {"vendor_id": "111"}, "oto": {"agency_id": "222"}}}
 
-        # Inwestycja łączy źródła z dwóch portali (rp oraz oto)
-        new_unified_data = {
-            "sources": {
-                "rp": {"vendor_id": "111"},
-                "oto": {"agency_id": "222"}
-            }
-        }
+        resolver.backfill_developer_mapping(system_id="INV-999", new_unified=unified)
 
-        # Developer z portalu 'rp'
-        dev_target = {"usi_dev_id": "DEV-TARGET", "developer_slug": "target-dev", "portal_mapping": {"rp": {"id": "111"}}}
-        # Inny developer, który już istnieje w systemie pod portalem 'oto'
-        dev_conflict_child = {"usi_dev_id": "DEV-CONFLICT", "developer_slug": "conflict-dev", "portal_mapping": {"oto": {"agency_id": "222"}}}
-
-        # Symulacja wyszukiwania po ID portalu
-        def mock_find_by_id(portal, pid):
-            if portal == "rp" and pid == "111":
-                return dev_target
-            if portal == "oto" and pid == "222":
-                return dev_conflict_child
-            return None
-
-        mock_dm.find_developer_by_id.side_effect = mock_find_by_id
-
-        # Przygotowujemy przechwytywanie wywołań oryginalnego merge_by_id w repozytorium
-        # Musimy upewnić się, że pod spodem wywoła się pełna mechanika łączenia profili
-        repo.get_developer_by_id.side_effect = lambda dev_id: {
-            "DEV-TARGET": dev_target,
-            "DEV-CONFLICT": dev_conflict_child
-        }.get(dev_id)
-
-        # Wykonanie kodu resolvera
-        resolver.backfill_developer_mapping(system_id="INV-999", new_unified=new_unified_data)
-
-        # ASERCJE ANTY-FAŁSZOWE:
-        # 1. Sprawdzamy czy wykryto konflikt i wywołano oficjalny zapis rekordu nadrzędnego (master)
-        # Zamiast cichej mutacji, słownik merged_from w repo mastera powinien zarejestrować próbę mergowania.
-        assert repo._save_dev_master.called, (
-            "Krytyczny błąd: System nie uruchomił mechanizmu Merge Manager w obliczu konfliktu ID. "
-            "Doszło do cichego nadpisania lub zignorowania relacji!"
-        )
-
-        # 2. Sprawdzenie, czy relacja oznaczona została w pliku źródłowym (podrzędnym) poprzez master_id
-        assert dev_conflict_child.get("master_id") is not None, (
-            "Profil konfliktowy (źródłowy) nie otrzymał master_id! "
-            "Oznacza to, że dane zostały skradzione, a profil nie został poprawnie zmergowany."
-        )
+        conflict = dm.get_developer_by_id("DEV-CONFLICT")
+        target = dm.get_developer_by_id("DEV-TARGET")
+        assert conflict.get("master_id"), "conflicting developer was not merged (mapping silently stolen/ignored)"
+        assert conflict["master_id"] == target.get("master_id")
+        assert unified["usi_dev_id"] == "DEV-TARGET"

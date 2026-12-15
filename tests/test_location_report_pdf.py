@@ -58,24 +58,53 @@ def test_pdf_without_rows():
     assert pdf.startswith(b"%PDF")
 
 
-def test_endpoint_returns_pdf_and_errors(monkeypatch):
+import json
+
+
+def _seed_investments(env, n=10):
+    """n real investments at growing distance from (52.2297, 21.0122); odd ones are delivered 2026, even ones 2028."""
+    import python_worker.investment_index as inv_index
+    for i in range(1, n + 1):
+        folder = env["data_dir"] / "dev" / f"i{i}"
+        folder.mkdir(parents=True)
+        (folder / f"raw_rp_{9000 + i}.json").write_text(json.dumps({"id": 9000 + i}), encoding="utf-8")
+        (folder / f"usi_rp_{9000 + i}.json").write_text(json.dumps({
+            "usi_inv_id": f"rp_{9000 + i}", "name": f"I{i}", "developer_slug": "dev", "investment_slug": f"i{i}",
+            "location": {"coords": [52.2297 + 0.002 * i, 21.0122], "city": "Warszawa"},
+            "specifications": {"delivery_date": "2026" if i % 2 else "2028"},
+            "sources": {"rp": {"id": str(9000 + i)}},
+        }), encoding="utf-8")
+    inv_index.rebuild(env["data_dir"], env["usi_dir"])
+
+
+def test_endpoint_returns_pdf_and_errors(isolated_runtime):
     from flask import Flask
     from python_worker.api.blueprints import reports
 
+    _seed_investments(isolated_runtime)
     app = Flask(__name__)
     app.register_blueprint(reports.reports_bp, url_prefix="/api")
     client = app.test_client()
 
-    monkeypatch.setattr(reports, "_build_location_report", lambda body: REPORT)
-    r = client.post("/api/reports/location/pdf", json={"location": "x"})
+    r = client.post("/api/reports/location/pdf", json={"location": "52.2297, 21.0122", "limit": 3})
     assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF")
     assert "raport-lokalizacji.pdf" in r.headers["Content-Disposition"]
 
-    def boom(body):
-        raise reports._ReportError("Nie rozpoznano lokalizacji", 422)
-    monkeypatch.setattr(reports, "_build_location_report", boom)
     r = client.post("/api/reports/location/pdf", json={})
     assert r.status_code == 422 and "lokalizacji" in r.get_json()["error"]
+    r = client.post("/api/reports/location/pdf", json={"location": "52.2297, 21.0122", "limit": 0})
+    assert r.status_code == 400
+
+
+def test_delivery_filter_applies_before_limit(isolated_runtime):
+    from python_worker.api.blueprints import reports
+
+    _seed_investments(isolated_runtime)
+    r = reports._build_location_report({"location": "52.2297, 21.0122", "limit": 3, "delivery": ["2028"]})
+
+    assert r["count"] == 3 and r["total"] == 5                    # 5 of 10 are delivered in 2028
+    assert [i["name"] for i in r["data"]] == ["I2", "I4", "I6"]   # nearest matching first, then the limit
+    assert r["years"] == [2026, 2028]                             # years come from the whole area, not the filter
 
 
 def test_card_thumbnail_embedded_when_photo_exists(tmp_path, monkeypatch):
@@ -94,23 +123,6 @@ def test_card_shows_overall_stars_without_status_or_number():
     assert html.count('class="ov"') == 1  # tylko inwestycja z ocenami
     assert not re.search(r"\d,\d\d", html.split("Karty inwestycji")[1].split("</section>")[0].replace("14\u00a0250", ""))
     assert "w sprzedaży" not in html and "w budowie" not in html and 'class="tag' not in html
-
-
-def test_delivery_filter_applies_before_limit(monkeypatch):
-    from python_worker.api.blueprints import reports
-
-    area = [{"name": f"I{i}", "distance": float(i), "delivery": "2026" if i % 2 else "2028"}
-            for i in range(1, 11)]
-
-    class Idx:
-        def get_near_coordinates(self, lat, lon, km, limit=24):
-            return area[:limit]
-    monkeypatch.setattr(reports.inv_index, "get_investment_index", lambda: Idx())
-
-    r = reports._build_location_report({"location": "52.2297, 21.0122", "limit": 3, "delivery": ["2028"]})
-    assert r["count"] == 3 and r["total"] == 5
-    assert [i["name"] for i in r["data"]] == ["I2", "I4", "I6"]
-    assert r["years"] == [2026, 2028]
 
 
 def test_star_row_rounds_to_half_and_stars_are_monochrome():

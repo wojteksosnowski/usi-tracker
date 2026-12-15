@@ -65,17 +65,17 @@ def test_update_progress_failed_sets_error():
     assert job["status"] == "failed" and job["error"] == "źle" and job["finished_at"]
 
 
-def test_track_fetches_logs_requests_and_restores_hook():
-    from unittest.mock import MagicMock, patch
+def test_track_fetches_logs_requests_and_restores_hook(isolated_runtime):
+    from python_worker.config import get_shared_fetcher
     jm = JobManager(max_workers=1)
-    fetcher = MagicMock()
-    fetcher.on_request = "orig"
+    fetcher = get_shared_fetcher()               # a real Fetcher on the isolated config; no request is sent
+    original = fetcher.on_request
 
     def work(job_id):
-        with patch("python_worker.config.get_shared_fetcher", return_value=fetcher):
-            with jm.track_fetches(job_id):
-                fetcher.on_request("https://x/y")
-        assert fetcher.on_request == "orig"
+        with jm.track_fetches(job_id):
+            assert fetcher.on_request is not original
+            fetcher.on_request("https://x/y")
+        assert fetcher.on_request == original
 
     job = _wait(jm, jm.start_job("t", work))
     assert job["status"] == "completed"
@@ -83,41 +83,31 @@ def test_track_fetches_logs_requests_and_restores_hook():
     assert job["current"] == "https://x/y"
 
 
-def test_register_bulk_endpoint_exposes_live_state():
-    from unittest.mock import MagicMock, patch
+def test_register_bulk_endpoint_exposes_live_state(isolated_runtime, monkeypatch):
+    from helpers_sync import VendorBoundary, make_items, make_records, make_service, usi_file
+    from python_worker.api.blueprints import investments
     from python_worker.ui_server import app
 
-    sync = MagicMock()
+    recs = make_records(2)
+    usi_file(isolated_runtime, recs[0]).mkdir(parents=True)     # real fs fault: item 0 cannot be written
+    svc = make_service(isolated_runtime, VendorBoundary(isolated_runtime["data_dir"], recs))
+    monkeypatch.setattr(investments, "_get_sync", lambda: svc)   # inject a real, isolated service
 
-    def fake_batch(portal, invs, on_progress_callback=None):
-        for i in range(2):
-            on_progress_callback({"status": "started", "current_index": i + 1, "total": 2, "progress_percent": 50 * i,
-                                  "investment": {"url": f"http://x/{i}"}, "message": f"Pobieram: http://x/{i}"})
-            on_progress_callback({"status": "success", "current_index": i + 1, "total": 2, "progress_percent": 50 * (i + 1),
-                                  "investment": {"url": f"http://x/{i}"}, "message": "Pobrano pomyślnie."})
-            if i == 0:
-                on_progress_callback({"status": "saved", "current_index": 1, "total": 2, "progress_percent": 50,
-                                      "investment": {"ref": "http://x/0"}, "message": "Zapisano rp_1"})
-            else:
-                on_progress_callback({"status": "save_failed", "current_index": 2, "total": 2, "progress_percent": 100,
-                                      "investment": {"ref": "http://x/1"}, "message": "Zapis nieudany: x", "error_details": "x"})
-        return 1
-
-    sync.process_batch.side_effect = fake_batch
+    items = make_items(recs)
     client = app.test_client()
-    with patch("python_worker.api.blueprints.investments._get_sync", return_value=sync):
-        resp = client.post("/api/register-bulk", json={"portal": "rp", "investments": [{"url": "http://x/0"}, {"url": "http://x/1"}]})
-        job_id = resp.get_json()["job_id"]
-        job = None
-        for _ in range(100):
-            job = client.get(f"/api/jobs/{job_id}").get_json()
-            if job["status"] not in ("queued", "running"):
-                break
-            time.sleep(0.1)
+    resp = client.post("/api/register-bulk", json={"portal": "rp", "investments": items})
+    job_id = resp.get_json()["job_id"]
+    job = None
+    for _ in range(200):
+        job = client.get(f"/api/jobs/{job_id}").get_json()
+        if job["status"] not in ("queued", "running"):
+            break
+        time.sleep(0.1)
 
     assert job["status"] == "completed"
     assert job["counts"]["saved"] == 1 and job["counts"]["failed"] == 1 and job["counts"]["downloaded"] == 2
-    assert {i["ref"]: i["status"] for i in job["items"]} == {"http://x/0": "saved", "http://x/1": "save_failed"}
+    statuses = {i["ref"]: i["status"] for i in job["items"]}
+    assert statuses[items[0]["url"]] == "save_failed" and statuses[items[1]["url"]] == "saved"
     assert job["kind"] == "download" and job["portal"] == "rp"
     listed = [j for j in client.get("/api/jobs?all=1").get_json() if j["id"] == job_id]
     assert listed and "log" not in listed[0]
