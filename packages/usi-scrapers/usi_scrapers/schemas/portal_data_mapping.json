@@ -313,7 +313,7 @@
           "transform": "to_float"
         },
         "image_urls": {
-          "path": "ad.images|raw_details.image_urls|searchAds.items[0].images",
+          "path": "props.pageProps.ad.images|ad.images|raw_details.image_urls|searchAds.items[0].images",
           "transform": "oto_gallery_to_flat_list"
         }
       },

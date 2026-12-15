@@ -147,7 +147,7 @@ def _oto_gallery_to_flat_list(value: Any) -> list[str]:
     images = []
     for item in value:
         if isinstance(item, dict):
-            url = item.get("large") or item.get("medium") or item.get("small")
+            url = item.get("large") or item.get("medium") or item.get("small") or item.get("url")
             if url and url not in images:
                 images.append(url)
                 
