@@ -544,29 +544,39 @@ class InvestmentSyncService:
 
     def _enrich_with_derived_data(self, data: Dict, inv_dir: Path, resources: Dict, old_data: Dict, fast_mode: bool, cached_index: Optional[List[Dict[str, Any]]] = None):
         """Computes scores, resolves photos, and calculates nearby investments."""
+        self._geocode_if_missing(data)
+        self._score_amenities(data)
+        data["photos"] = resolve_images(data, inv_dir, self.public_usi_dir, resources, fast_index=fast_mode)
+        data["images_count"] = len(data["photos"])
+        self._compute_nearby(data, old_data, fast_mode, cached_index)
+        self._count_deletion_list(data, inv_dir)
+
+    def _geocode_if_missing(self, data: Dict) -> None:
+        """Run rescue geocoding via HERE Maps when coordinates are missing."""
         loc_dict = data.get("location", {})
         coords = loc_dict.get("coords", [None, None])
-        if not coords or coords[0] is None or coords[1] is None:
-            address = loc_dict.get("address", "") or ""
-            city = loc_dict.get("city", "") or ""
-            full_address = f"{address}, {city}".strip(", ")
-            if full_address:
-                import logging
-                logging.getLogger(__name__).info(f"Brak współrzędnych z portalu. Uruchamiam geokodowanie ratunkowe dla: {full_address}")
-                from python_worker.services.here_maps_service import HereMapsService
-                from python_worker.config import get_shared_config
-                from python_worker.config import HERE_API_KEY
-                here_service = HereMapsService(api_key=HERE_API_KEY) 
-                lat, lng = here_service.geocode_address(full_address)
-                if lat and lng:
-                    loc_dict["coords"] = [lat, lng]
-                    data["location"] = loc_dict
+        if coords and coords[0] is not None and coords[1] is not None:
+            return
+        address = loc_dict.get("address", "") or ""
+        city = loc_dict.get("city", "") or ""
+        full_address = f"{address}, {city}".strip(", ")
+        if not full_address:
+            return
+        import logging
+        logging.getLogger(__name__).info(f"Brak współrzędnych z portalu. Uruchamiam geokodowanie ratunkowe dla: {full_address}")
+        from python_worker.services.here_maps_service import HereMapsService
+        from python_worker.config import HERE_API_KEY
+        here_service = HereMapsService(api_key=HERE_API_KEY)
+        lat, lng = here_service.geocode_address(full_address)
+        if lat and lng:
+            loc_dict["coords"] = [lat, lng]
+            data["location"] = loc_dict
 
-        # Amenities
+    def _score_amenities(self, data: Dict) -> None:
+        """Canonicalize amenities and compute amenity score."""
         am_data = data.get("amenities") or {}
         if isinstance(am_data, list):
             am_data = {"labels": am_data}
-        # kanonizacja: scalanie synonimów między portalami, odsiew szumu (zob. amenity_normalizer)
         am_data = build_amenities(
             [*am_data.get("labels", []), *am_data.get("unmatched", [])],
             am_data.get("raw_codes", []),
@@ -577,26 +587,23 @@ class InvestmentSyncService:
         data["amenities_score"] = score_data["score"]
         data["amenities_matched"] = score_data["matched"]
         data["suggested_udogodnienia"] = suggest_udogodnienia(score_data["score"])
-        
-        # Photos
-        data["photos"] = resolve_images(data, inv_dir, self.public_usi_dir, resources, fast_index=fast_mode)
-        data["images_count"] = len(data["photos"])
 
-        # Nearby (expensive)
+    def _compute_nearby(self, data: Dict, old_data: Dict, fast_mode: bool, cached_index: Optional[List[Dict[str, Any]]]) -> None:
+        """Compute nearby investments unless fast_mode is enabled or coords are unchanged."""
         if fast_mode:
             data["nearby_investments"] = old_data.get("nearby_investments", [])
+            return
+        old_coords = old_data.get("location", {}).get("coords")
+        new_coords = data.get("location", {}).get("coords")
+        if not new_coords or not new_coords[0]:
+            data["nearby_investments"] = []
+        elif not old_data.get("nearby_investments") or old_coords != new_coords:
+            data["nearby_investments"] = inv_index.get_nearby_investments(data.get("usi_inv_id"), new_coords, cached_index=cached_index)
         else:
-            old_coords = old_data.get("location", {}).get("coords")
-            new_coords = data.get("location", {}).get("coords")
-            
-            if not new_coords or not new_coords[0]:
-                data["nearby_investments"] = []
-            elif not old_data.get("nearby_investments") or old_coords != new_coords:
-                data["nearby_investments"] = inv_index.get_nearby_investments(data.get("usi_inv_id"), new_coords, cached_index=cached_index)
-            else:
-                data["nearby_investments"] = old_data.get("nearby_investments", [])
+            data["nearby_investments"] = old_data.get("nearby_investments", [])
 
-        # Deletion list
+    def _count_deletion_list(self, data: Dict, inv_dir: Path) -> None:
+        """Populate photos_to_delete count from deletion_list.json if present."""
         deletion_file = inv_dir / "deletion_list.json"
         data["photos_to_delete"] = 0
         if deletion_file.exists():
