@@ -95,8 +95,10 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             (9 pozycji porównanych). Testy pinujące: `tests/test_investment_index_engine.py` (12) + `packages/usi-store/tests/test_investment_index.py` (14).
       - [x] plaster 4a: rdzeń `InvestmentRepository` w `usi_store.investment_repository.InvestmentRepositoryStore` (duck-typed resolver);
             w aplikacji zostają `get_all_system_ids` i `get_master_data`. Czysty ruch, ciała metod identyczne.
-    - [ ] plaster 4b: `developer_repository` (748 linii; importy `usi_scrapers`, adapter indeksu, `DeveloperManager`, indeks inwestycji,
-            konfiguracja, 7 importów w ciele funkcji; brak własnych testów) — najpierw testy charakteryzujące, potem podział.
+    - [x] plaster 4b: warstwa plików `DeveloperRepository` w `usi_store.developer_repository.DeveloperRepositoryStore` (ścieżki, logi,
+            dev masters, `create_developer_file`, wyszukiwanie po id); w aplikacji zostają `generate_usi_id`, `save_raw_json`/
+            `save_dev_raw_json` (`usi_scrapers`), `save_discovery_snapshot`/`get_total_pending_count` (`DeveloperManager`),
+            `list_developers`, `_enrich_with_master` i helpery `_inv_*` (indeks inwestycji). Jedyny nowy szew: `_upsert_index`.
 - [ ] **Podejrzane zachowania `DeveloperRepository` (testy: `tests/test_developer_repository.py`, 44; nie zmieniane):**
       - `_dev_file_path(slug)` i `create_developer_file()` szukają `usi_dev_*_{slug}.json`, a plik powstaje jako `usi_dev_{portal}_{portal_id}.json`;
         kolejne wywołania bez `usi_dev_id` alokują nowe id. Brak `portal_mapping` zapisuje `usi_dev_unknown_unknown.json`.
