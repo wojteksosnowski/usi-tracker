@@ -93,8 +93,10 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             wstrzykiwane `scan`); w `python_worker/investment_index.py` zostają singleton `InvestmentIndex(InvestmentIndexStore)`,
             `_build_index_entry`, skan katalogów i `upsert`/`remove`. Czysty ruch kodu; zachowanie na prawdziwym indeksie identyczne
             (9 pozycji porównanych). Testy pinujące: `tests/test_investment_index_engine.py` (12) + `packages/usi-store/tests/test_investment_index.py` (14).
-      - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,
-            `COUNTERS_PATH` i dostawcy inwentarza zamiast importu `investment_index`.
+      - [x] plaster 4a: rdzeń `InvestmentRepository` w `usi_store.investment_repository.InvestmentRepositoryStore` (duck-typed resolver);
+            w aplikacji zostają `get_all_system_ids` i `get_master_data`. Czysty ruch, ciała metod identyczne.
+    - [ ] plaster 4b: `developer_repository` (748 linii; importy `usi_scrapers`, adapter indeksu, `DeveloperManager`, indeks inwestycji,
+            konfiguracja, 7 importów w ciele funkcji; brak własnych testów) — najpierw testy charakteryzujące, potem podział.
 - [ ] **Podejrzane zachowania `InvestmentRepository` (testy: `tests/test_investment_repository.py`, 36; nie zmieniane):**
       - `get_deleted_items` dla nieznanego id: `_get_dir_from_system_id` rzuca `FileNotFoundError` przed przypisaniem `deletion_file`,
         a `except Exception` loguje `deletion_file` -> `UnboundLocalError` zamiast zwrotu `[]` (prawdziwy błąd).
