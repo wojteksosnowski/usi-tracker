@@ -34,7 +34,7 @@ from python_worker.services.amenity_scorer import compute_amenity_score, suggest
 logger = logging.getLogger(__name__)
 
 def _atomic_write(path: Path, data: dict) -> None:
-    """Atomowy zapis JSON — bezpieczny przy synchronizacji Dropbox."""
+    """Atomowy zapis JSON — bezpieczny przy synchronizacji plików."""
     content = json.dumps(data, indent=2, ensure_ascii=False)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     try:

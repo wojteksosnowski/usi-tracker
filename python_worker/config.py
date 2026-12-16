@@ -18,13 +18,15 @@ COUNTERS_PATH = Path(os.getenv("USI_COUNTERS_PATH", str(Path(__file__).parent / 
 
 # usi-scrapers is vendored in packages/usi-scrapers and installed editable into the venv.
 # Do NOT prepend ../usi-scrapers to sys.path: it shadows the vendored copy (stale image fixes).
-DROPBOX_PATH = Path(os.getenv("DROPBOX_PATH", str(_BASE_DIR)))
+# Root of the data tree containing Public/ (USIdata, USI, USIdev, USImaster).
+# `file_path` values stored in _index.json are relative to it.
+USI_ROOT = Path(os.getenv("USI_ROOT", str(_BASE_DIR)))
 
 # Paths for Public/USIdata and Public/USI
 # Can be overridden individually in .env
-USI_DATA_DIR = Path(os.getenv("USI_DATA_DIR", str(DROPBOX_PATH / "Public" / "USIdata")))
-PUBLIC_USI_DIR = Path(os.getenv("PUBLIC_USI_DIR", str(DROPBOX_PATH / "Public" / "USI")))
-USI_DEV_DIR = Path(os.getenv("USI_DEV_DIR", str(DROPBOX_PATH / "Public" / "USIdev")))
+USI_DATA_DIR = Path(os.getenv("USI_DATA_DIR", str(USI_ROOT / "Public" / "USIdata")))
+PUBLIC_USI_DIR = Path(os.getenv("PUBLIC_USI_DIR", str(USI_ROOT / "Public" / "USI")))
+USI_DEV_DIR = Path(os.getenv("USI_DEV_DIR", str(USI_ROOT / "Public" / "USIdev")))
 USI_DEV_RAW_DIR = USI_DEV_DIR / "raw"
 
 
@@ -34,7 +36,7 @@ MASTER_FILE_PREFIX = "inv_master_"
 
 def usi_master_dir() -> Path:
     """Public/USImaster/, derived at call time from PUBLIC_USI_DIR (Public/USI) so it follows overrides."""
-    return Path(PUBLIC_USI_DIR).parent.parent / "Public" / "USImaster"
+    return Path(PUBLIC_USI_DIR).parent / "USImaster"
 
 # Ensure directories exist
 for d in [USI_DATA_DIR, PUBLIC_USI_DIR, USI_DEV_DIR, USI_DEV_RAW_DIR]:
@@ -46,7 +48,7 @@ for d in [USI_DATA_DIR, PUBLIC_USI_DIR, USI_DEV_DIR, USI_DEV_RAW_DIR]:
         pass
 
 # CSV export from Coda.io
-CSV_PATH = DROPBOX_PATH / "reference-data" / "coda" / "USImaster.csv"
+CSV_PATH = USI_ROOT / "reference-data" / "coda" / "USImaster.csv"
 
 # HERE Maps API Key
 # Optional at import time: services that need it (api.services.get_here_service) fail on first use.

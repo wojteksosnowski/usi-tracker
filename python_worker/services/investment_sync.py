@@ -652,9 +652,9 @@ class InvestmentSyncService:
 
     def _index_saved_investment(self, usi_inv_id: str, target_file: Path) -> None:
         """Wstawia świeżo zapisany rekord do indeksu od razu (bez czekania na koniec batcha)."""
-        from python_worker.config import DROPBOX_PATH
+        from python_worker import config
         raw = json.loads(target_file.read_text(encoding="utf-8"))
-        entry = inv_index._build_index_entry(raw, target_file, DROPBOX_PATH)
+        entry = inv_index._build_index_entry(raw, target_file, config.USI_ROOT)
         if entry:
             inv_index.get_investment_index().add_or_update(usi_inv_id, entry)
         self.dm.invalidate_identifiers_cache()

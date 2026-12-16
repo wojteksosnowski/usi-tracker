@@ -58,7 +58,7 @@ def client(test_env, monkeypatch):
     """Configures the Flask client with the test environment."""
     # Monkeypatch config in all relevant places
     dirs = {
-        "python_worker.config.DROPBOX_PATH": test_env["base_dir"],
+        "python_worker.config.USI_ROOT": test_env["base_dir"],
         "python_worker.config.USI_DATA_DIR": test_env["usi_data"],
         "python_worker.config.PUBLIC_USI_DIR": test_env["public_dir"],
         "python_worker.config.USI_DEV_DIR": test_env["usi_dev"],

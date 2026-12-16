@@ -12,7 +12,7 @@ SCRAPERAPI_KEY=twoj_klucz
 HERE_API_KEY=twoj_klucz
 
 # Ścieżka do głównego katalogu projektu (root)
-DROPBOX_PATH=/Volumes/Samsam/claude-py/usi-tracker
+USI_ROOT=/Volumes/Samsam/claude-py/usi-tracker
 ```
 
 ## Faza testów
@@ -26,7 +26,7 @@ W tym katalogu znajduja się katalogi
 
 ## Faza wdrozenie
 
-W fazie wdrozenia katalogiem opercjnym jest /Users/ws/Library/CloudStorage/Dropbox/Public
+W fazie wdrozenia katalogiem opercjnym jest `USI_ROOT/Public`
 
 W tym katalogu znajduja się katalogi
 

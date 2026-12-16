@@ -16,7 +16,7 @@ def test_save_ratings_must_strictly_invalidate_cache(tmp_path, monkeypatch):
     # Patch config paths
     import python_worker.config as config
     monkeypatch.setattr(config, "USI_DATA_DIR", data_dir)
-    monkeypatch.setattr(config, "DROPBOX_PATH", tmp_path)
+    monkeypatch.setattr(config, "USI_ROOT", tmp_path)
     
     # Reset singleton index
     import python_worker.investment_index as idx_mod

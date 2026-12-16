@@ -9,7 +9,7 @@ Punkt 6 z `do-zrobienia.md`: lokalny interfejs webowy do przeglądania zgromadzo
 ### Założenia
 
 - Narzędzie pracy dla jednego użytkownika, uruchamiane lokalnie na macOS
-- Czyta dane z istniejącej struktury `DROPBOX_PATH/Public/USI/` i `DROPBOX_PATH/Public/USIdata/`
+- Czyta dane z istniejącej struktury `USI_ROOT/Public/USI/` i `USI_ROOT/Public/USIdata/`
 - **Nie modyfikuje** żadnych istniejących plików (`app_result_*.json`, `rp_details.json`, `oto_details.json`, `coda_request_*.json`) — interoperacyjność z Coda.io zachowana
 - Własne pliki workera zapisywane w `USIdata/` z unikalnym prefiksem `usi_` i `deletion_`
 
@@ -284,7 +284,7 @@ body {
 
 ### Testy jednostkowe — `python_worker/test_ui_server.py`
 
-Testy używają `pytest` i `flask` test client (`app.test_client()`), z `tmp_path` do izolacji systemu plików. Nie trafiają do rzeczywistego folderu Dropbox.
+Testy używają `pytest` i `flask` test client (`app.test_client()`), z `tmp_path` do izolacji systemu plików. Nie trafiają do rzeczywistego katalogu danych.
 
 | Test | Co weryfikuje |
 |---|---|

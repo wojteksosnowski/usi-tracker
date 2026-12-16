@@ -121,7 +121,7 @@ class InvestmentIdentityResolver:
         
         file_path = entry.get("file_path")
         if file_path:
-            # Rozwiązanie ścieżki (file_path to ścieżka do pliku od DROPBOX_PATH np. 'Public/USIdata/slug/usi_x.json')
+            # Rozwiązanie ścieżki (file_path to ścieżka do pliku od USI_ROOT np. 'Public/USIdata/slug/usi_x.json')
             project_root = self.data_dir.parent.parent
             candidate_file = project_root / file_path if not Path(file_path).is_absolute() else Path(file_path)
             candidate_dir = candidate_file.parent

@@ -12,9 +12,9 @@ Automatyczny system śledzenia i pobierania danych o inwestycjach deweloperskich
 
 ---
 
-## 📁 Struktura Katalogów (Dropbox)
+## 📁 Struktura Katalogów (katalog danych)
 
-System operuje wewnątrz folderu `/Public/` na Dropboxie:
+System operuje wewnątrz folderu `Public/` w katalogu danych (`USI_ROOT`):
 
 - `/Public/USI/` - **Grafiki**: Przechowuje zdjęcia w strukturze `{deweloper}/{inwestycja}/`.
 - `/Public/USIdata/` - **Dane**: Przechowuje kanoniczne pliki JSON (`usi_*.json`) oraz surowe zrzuty z portali.
@@ -28,7 +28,7 @@ System operuje wewnątrz folderu `/Public/` na Dropboxie:
    ```env
    SCRAPERAPI_KEY=twoj_klucz_scraperapi
    HERE_API_KEY=twoj_klucz_here_maps     # Wymagany dla miniatur map satelitarnych
-   DROPBOX_PATH=/Volumes/Samsam/py/usi-tracker  # Ścieżka do roota projektu
+   USI_ROOT=/Volumes/Samsam/py/usi-tracker  # Ścieżka do roota projektu
    ```
 
 2. **Instalacja**:

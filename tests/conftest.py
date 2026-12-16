@@ -105,7 +105,7 @@ def isolated_runtime(tmp_path, monkeypatch):
     import python_worker.investment_index as idx_mod
 
     monkeypatch.setattr(config, "USI_DATA_DIR", data_dir)
-    monkeypatch.setattr(config, "DROPBOX_PATH", tmp_path)
+    monkeypatch.setattr(config, "USI_ROOT", tmp_path)
     monkeypatch.setattr(config, "PUBLIC_USI_DIR", public / "USI")
     monkeypatch.setattr(config, "USI_DEV_DIR", public / "USIdev")
     monkeypatch.setattr(config, "COUNTERS_PATH", tmp_path / "usi_counters.json")   # never bump the real id counters

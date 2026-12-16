@@ -1,7 +1,7 @@
 # USI Tracker: Universal Data Architecture & Migration Plan
 
 ## 1. Wizja Architektury
-Celem jest odejście od zależności od `Coda.io` oraz `USImaster.csv` na rzecz autonomicznego systemu opartego na zunifikowanych danych JSON. Dropbox staje się jedynie warstwą backupu, a nie interfejsem komunikacyjnym.
+Celem jest odejście od zależności od `Coda.io` oraz `USImaster.csv` na rzecz autonomicznego systemu opartego na zunifikowanych danych JSON. Katalog danych (`USI_ROOT`) jest jedynym źródłem prawdy, a nie interfejsem komunikacyjnym.
 
 ### Główne Założenia:
 - **Single Source of Truth**: Plik `usi_{source}_{id}.json` jako jedyne źródło danych dla UI i procesów analitycznych.

@@ -10,10 +10,10 @@ Ten dokument stanowi jedyne, ostateczne źródło prawdy (SSOT) dla konwencji na
 
 ## 1. Struktura katalogów i lokalizacja bazy danych
 
-Główny katalog współdzielony (w środowisku produkcyjnym definiowany przez `ScraperConfig.public_dir` lub `DROPBOX_PATH/Public/`) zawiera trzy kluczowe podkatalogi. Symlink `Public/` w repozytorium służy wyłącznie do celów deweloperskich i debugowania.
+Główny katalog współdzielony (w środowisku produkcyjnym definiowany przez `ScraperConfig.public_dir` lub `USI_ROOT/Public/`) zawiera trzy kluczowe podkatalogi. Symlink `Public/` w repozytorium służy wyłącznie do celów deweloperskich i debugowania.
 
 ```
-LOKALIZACJA_BAZY_DANYCH/ (np. DROPBOX_PATH/Public/ lub public_dir/)
+LOKALIZACJA_BAZY_DANYCH/ (np. USI_ROOT/Public/ lub public_dir/)
 ├── USI/                            # Obrazy i galerie inwestycji
 │   └── {dev_slug}/
 │       └── {inv_slug}/

@@ -28,7 +28,7 @@ Always use the project venv (`./venv/bin/python`).
 - Update the scrapers library: `scripts/update_scrapers.sh` (only sanctioned way; it reinstalls `packages/usi-scrapers` editable and verifies the import path)
 - Runtime diagnostics: use the `usi-tracker-diagnostics` MCP tools (`inspect_investment`, `check_missing_images`, `get_index_stats`, `tail_logs`) instead of ad-hoc scripts. Architecture queries: Graphify MCP, `repository_id: wojteksosnowski/usi-tracker`.
 
-Config comes from `python_worker/.env` (`SCRAPERAPI_KEY`, `HERE_API_KEY` — import fails without it, `DROPBOX_PATH`). `logs/` must exist.
+Config comes from `python_worker/.env` (`SCRAPERAPI_KEY`, `HERE_API_KEY` — import fails without it, `USI_ROOT` = data root containing `Public/`). `logs/` must exist.
 
 ## Architecture
 

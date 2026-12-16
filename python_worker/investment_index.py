@@ -37,7 +37,7 @@ def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: 
     """
     Buduje wpis indeksu bezpośrednio z raw JSON pliku inwestycji.
     Zero agregacji w locie — tylko przepisanie gotowych pól.
-    file_path jest zapisywany jako ścieżka względna od base_path (DROPBOX_PATH).
+    file_path jest zapisywany jako ścieżka względna od base_path (USI_ROOT).
     """
     usi_inv_id = raw.get("usi_inv_id") or raw.get("usi_id") or raw.get("master_id")
     if not usi_inv_id:
@@ -340,7 +340,7 @@ class InvestmentIndex:
         """
         Skanuje USImaster/ i USIdata/ i buduje indeks.
         Czyta JSON bezpośrednio z dysku — zero agregacji w locie.
-        Zapisuje file_path (względna od DROPBOX_PATH) w każdym wpisie.
+        Zapisuje file_path (względna od USI_ROOT) w każdym wpisie.
         """
         with self._rebuild_lock:
             if self._is_rebuilding:
@@ -351,15 +351,16 @@ class InvestmentIndex:
             logger.info(f"Initial index build: Scanning {self.data_dir} via rglob...")
             start_t = datetime.now()
 
-            from python_worker.config import DROPBOX_PATH
-            master_dir = DROPBOX_PATH / "Public" / "USImaster"
+            from python_worker import config
+            root = config.USI_ROOT
+            master_dir = config.usi_master_dir()
 
             # Prebuild developer lookup map for fast O(1) resolution during indexing
             dev_id_map = {}
             try:
                 import re
                 from python_worker import developer_index as dev_idx
-                dev_dir = DROPBOX_PATH / "Public" / "USIdev"
+                dev_dir = config.USI_DEV_DIR
                 devs = dev_idx.load(dev_dir)
                 if devs is None:
                     from python_worker.developer_manager import DeveloperManager
@@ -405,7 +406,7 @@ class InvestmentIndex:
                             uid = m.get("usi_inv_id") if isinstance(m, dict) else None
                             if uid:
                                 master_member_ids.add(uid)
-                        entry = _build_index_entry(raw, mf, DROPBOX_PATH, dev_id_map)
+                        entry = _build_index_entry(raw, mf, root, dev_id_map)
                         if entry:
                             entries.append(entry)
                     except Exception as e:
@@ -420,7 +421,7 @@ class InvestmentIndex:
                     usi_inv_id = raw.get("usi_inv_id") or raw.get("usi_id")
                     if not usi_inv_id:
                         continue
-                    entry = _build_index_entry(raw, usi_file, DROPBOX_PATH, dev_id_map)
+                    entry = _build_index_entry(raw, usi_file, root, dev_id_map)
                     if entry:
                         entries.append(entry)
                 except Exception as e:
@@ -605,18 +606,19 @@ def upsert(data_dir, public_usi_dir, dev_slug=None, inv_slug=None, portal=None, 
     Rejestruje lub aktualizuje pojedynczy rekord w indeksie RAM + dysk.
     Czyta JSON bezpośrednio z dysku.
     """
-    from python_worker.config import DROPBOX_PATH
+    from python_worker import config
+    root = config.USI_ROOT
     idx = get_investment_index()
 
     # Szukaj pliku po ID w istniejącym indeksie
     existing = idx.get_by_id(inv_id)
     
     if inv_id and inv_id.startswith("IM-"):
-        file_path = DROPBOX_PATH / "Public" / "USImaster" / f"inv_master_{inv_id}.json"
+        file_path = config.usi_master_dir() / f"inv_master_{inv_id}.json"
     elif existing and existing.get("file_path"):
-        file_path = DROPBOX_PATH / existing["file_path"]
+        file_path = root / existing["file_path"]
     elif existing and existing.get("folder_path"):
-        folder = DROPBOX_PATH / existing["folder_path"]
+        folder = root / existing["folder_path"]
         candidates = list(folder.glob("usi_*.json"))
         if candidates:
             file_path = sorted(candidates)[0]
@@ -635,7 +637,7 @@ def upsert(data_dir, public_usi_dir, dev_slug=None, inv_slug=None, portal=None, 
 
     try:
         raw = json.loads(file_path.read_text(encoding="utf-8"))
-        entry = _build_index_entry(raw, file_path, DROPBOX_PATH)
+        entry = _build_index_entry(raw, file_path, root)
         if entry:
             idx.add_or_update(inv_id, entry)
             return True

@@ -72,7 +72,7 @@ def test_shared_developer_index_follows_index_file_and_directory(isolated_runtim
 
 
 def test_master_resolves_from_the_configured_public_tree(isolated_runtime):
-    """IM-* ids resolve to Public/USImaster of the configured tree (never the real Dropbox data)."""
+    """IM-* ids resolve to Public/USImaster of the configured tree (never the real data)."""
     import json
     from python_worker import config
     from python_worker.services.investment_identity import InvestmentIdentityResolver

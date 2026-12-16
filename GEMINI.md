@@ -21,7 +21,7 @@ USI Tracker is a specialized system for monitoring real-estate investments in Po
   - **UI API**: Modular Flask Blueprints in `python_worker/api/blueprints/`.
   - **Consistency API**: Built-in verification of `usi-scrapers` health, triggered on startup and visible in UI.
   - **UI**: A local Flask-served React application for high-density visualization.
-- **Integrations**: Syncs with Coda.io and Dropbox for distributed data access.
+- **Integrations**: Syncs with Coda.io; data lives in the data root (`USI_ROOT`).
 
 - **Cache-Control for Images**: Images served via `/api/image/` MUST include `Cache-Control: public, max-age=604800, immutable` headers. This optimizes frontend gallery performance by reducing redundant server I/O calls for already cached assets.
 - **Robust Filesystem Scanning**: Filesystem operations (like `iterdir()`, `glob()`) MUST be wrapped in robust error handling, use `visited_dirs` set for cycle detection in symlinks, and employ `strict=False` in `resolve()` to handle dangling symlinks without crashing. Use backoff/sleep to mitigate CPU thrashing on repeated I/O errors.
@@ -78,7 +78,7 @@ python_worker/   Python scraper package (entry point: main.py)
   schemas/       JSON Schema definitions (usi_unified, usi_dev, rp_details, oto_details)
 docs/            Documentation and specs
 reference-data/  Static reference files: coda/ (CSV + request samples), rynekpierwotny/, otodom/
-Public/          Dropbox-synced folder (do not rename)
+Public/          data folder under `USI_ROOT` (do not rename)
   USI/           Downloaded images: {dev_slug}/{inv_slug}/{file}
   USIdata/       Investment JSON data: {dev_slug}/{inv_slug}/
   USIdev/        Developer profile JSONs: {dev_slug}/usi_dev_{portal}_{portal_id}.json (one per portal) + raw_{portal}_{portal_id}.json + dev_master_{DM-ID}.json + dev_log_{portal}_{portal_id}.txt
@@ -159,7 +159,7 @@ Developer profiles use a **three-level** architecture under `Public/USIdev/{slug
 3.  **Scraper Delegation**: ALL data fetching from external portals MUST be performed exclusively through the `usi-scrapers` library. No direct portal I/O is allowed in `usi-tracker`.
 4.  **Immutability of Raw Files**: Raw investment and developer JSON files downloaded from portals are immutable reference data. They must never be edited.
 5.  **Precedence of Organized Files**: The system relies on "Umbrella" files (canonical unified JSONs: `usi_{inv_slug}.json`) that organize and aggregate information. These files take precedence over raw portal data for all business logic and UI presentation.
-6.  **Atomic Writes Only (Dropbox Sync Guard)**: Ponieważ folder `Public/` jest aktywnie synchronizowany przez Dropbox, absolutnie ZABRONIONE jest używanie bezpośredniego zapisu `open(path, "w")` dla kluczowych plików JSON (np. `usi_*.json`, `ratings.json`). Konkurencja zapisu aplikacji z synchronizacją w tle prowadzi do ucinania/nadpisywania plików (błąd `JSONDecodeError: Extra data`). Wszystkie zapisy na dysk w katalogu współdzielonym muszą być realizowane atomowo poprzez `tempfile.mkstemp` i `os.replace()`.
+6.  **Atomic Writes Only (Sync Guard)**: Ponieważ folder `Public/` może być synchronizowany w tle (katalog danych), absolutnie ZABRONIONE jest używanie bezpośredniego zapisu `open(path, "w")` dla kluczowych plików JSON (np. `usi_*.json`, `ratings.json`). Konkurencja zapisu aplikacji z synchronizacją w tle prowadzi do ucinania/nadpisywania plików (błąd `JSONDecodeError: Extra data`). Wszystkie zapisy na dysk w katalogu współdzielonym muszą być realizowane atomowo poprzez `tempfile.mkstemp` i `os.replace()`.
 7.  **Live Scraper Payload Unwrapping**: Funkcje scraperów z warstwy sieciowej (np. `refresh_investment_by_id`) zwracają dane obudowane w klucz `"raw_details"`. Ponieważ biblioteka `usi-scrapers` oczekuje danych płaskich (w 100% zgodnych ze strukturą zapisywaną lokalnie na dysku w postaci plików `raw_*.json`), **każdy payload z sieci musi zostać "odpakowany"** `data.get("raw_details")` przed podaniem go do funkcji takich jak `transform_to_unified()`. W przeciwnym razie dane zostaną utracone (np. parametry wielkości inwestycji).
 8.  **Strict Investment Sources Block**: Słownik `sources` wewnątrz docelowych plików inwestycji (`usi_{inv_slug}.json`) MUSI rygorystycznie opierać się wyłącznie na kluczu `"id"` (np. `sources.oto.id`). Kategorycznie ZABRANIA SIĘ wykorzystywania generatorów mapowania deweloperskiego (np. `ScraperGateway.generate_portal_mapping`) do uzupełniania inwestycji. Doprowadza to do wstrzyknięcia kluczy typu `agency_id`, co trwale psuje lokalny system detekcji dubli (`DeveloperIndexer`) i skutkuje nieskończonym powielaniem posiadanych danych przy każdym skanowaniu portalu.
 9.  **Data Source URL Resolution**: Due to the Strict Investment Sources Block mandate, the `sources` mapping inside `usi_*.json` is designed strictly to hold portal `id`s. UI elements and backend loaders (e.g., `_resolve_source_data`) MUST NOT assume that a `"url"` key will always be nested within `sources.{portal}` (this is especially true for older records like Otodom/TabelaOfert). If a URL is missing from `sources`, the system MUST employ a robust fallback mechanism to extract it from the top-level `"website"` key or dynamically generate it.

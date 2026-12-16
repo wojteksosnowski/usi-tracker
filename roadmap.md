@@ -4,6 +4,8 @@ Stan na 2026-12-16. Fazy 0–4 audytu są zrobione (konsolidacja `usi-scrapers`,
 obsługa błędów, testy). Poniżej to, co zostało. Szczegóły historyczne: `git log` (commity `chore:`, `fix(api):`, `test+fix:`).
 
 ## Do zrobienia ręcznie (właściciel repo)
+- [ ] `python_worker/.env`: usunąć nieużywane już linie `DROPBOX_PATH=…` (kod czyta teraz `USI_ROOT`, domyślnie korzeń repo — ta sama
+      wartość), `DROPBOX_ACCESS_TOKEN=…` (nigdzie nieużywany) i komentarze o Dropboxie. Plik zawiera klucze, więc go nie edytowałem.
 - [ ] Skasować repo GitHub `wojteksosnowski/usi-scrapers` (wymaga `gh auth refresh -h github.com -s delete_repo`).
 - [ ] Po upewnieniu się, że niepotrzebne: usunąć `../usi-scrapers-final.bundle` (pełna historia starego repo,
       w tym 2 commity, których nie było na GitHubie) oraz `../usi-tracker-archive/` (przeniesione skrypty jednorazowe).
@@ -58,8 +60,7 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
       aplikacja ich nie czyta (prawdziwe mastery: `USImaster/inv_master_*.json`, 829). Sprawdzić, czy wskazują grupy
       nieobecne w `USImaster/`, i zdecydować: przenieść do nowego formatu albo usunąć.
 - [ ] `investment_merger.py`: lokalne `_atomic_write` / `_read_json` dublują `write_json_atomically` i istniejące czytniki.
-- [ ] `investment_index.py` liczy ścieżkę mastera od `DROPBOX_PATH` (2 miejsca), reszta kodu od `PUBLIC_USI_DIR`
-      (`config.usi_master_dir()`); w testach `DROPBOX_PATH` nie jest izolowany. Wymaga spójnej bazy ścieżek względnych w `file_path`.
+- [x] `investment_index.py` liczy ścieżkę mastera przez `config.usi_master_dir()`; korzeń danych to `config.USI_ROOT` (izolowany w testach).
 - [ ] `DeveloperManager` to w ~70% cienkie delegatory do repozytorium/indexera/mergera (`developer_manager.py`) — rozważyć
       wstrzykiwanie zależności zamiast fasady.
 - [ ] `developer_merge_manager` i `investment_merger` (scalanie deweloperów vs inwestycji) to różne domeny, nie duplikaty;
