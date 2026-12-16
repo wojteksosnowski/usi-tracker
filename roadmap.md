@@ -92,6 +92,13 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             resolver deweloperów; `_build_index_entry` zostaje po stronie aplikacji. Testy pinujące: `tests/test_investment_index_engine.py` (12).
       - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,
             `COUNTERS_PATH` i dostawcy inwentarza zamiast importu `investment_index`.
+- [ ] **Podejrzane zachowania `developer_index` (testy: `tests/test_developer_index_engine.py`, 27; nie zmieniane):**
+      - `rebuild()` i `remove()` nie unieważniają cache `load()` (w przeciwieństwie do `upsert()`); poprawność zależy od zmiany `mtime`.
+      - cache `load_master_index()` kluczowany samym `mtime`, bez ścieżki (kolizja dla dwóch katalogów deweloperów z tym samym `mtime`).
+      - `upsert()` woła callbacki `on_change` trzymając `_index_lock` (inne funkcje po zwolnieniu) — ryzyko zakleszczenia.
+      - `upsert()`/`remove()`/`upsert_master()` łapią tylko błąd `json.loads`; poprawny JSON niebędący obiektem (`[]`) kończy się `AttributeError`.
+      - `upsert()` używa `get_developer_by_id()`, które skanuje tylko `dev_dir/*/usi_dev_*.json`: deweloperzy w płaskim katalogu lub
+        legacy `data_dir` są indeksowani przez `rebuild()`, ale nie da się ich `upsert`-ować.
 - [ ] **Podejrzane zachowania `InvestmentIndex` (wykryte przez testy charakteryzujące, nie zmieniane):**
       - `add_or_update()` nie aktualizuje `_portal_id_map`, a `remove()` go nie czyści: id typu `rp_123` rozwiązuje się dopiero po `rebuild()`/przeładowaniu.
       - docstring `add_or_update` mówi, że rekordy z `master_id` są usuwane z indeksu; kod je zostawia i filtruje w `get_all()`;
