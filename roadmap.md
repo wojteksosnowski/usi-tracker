@@ -80,7 +80,9 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
 - [ ] `scripts/build_amenity_catalog.py` nie ma `--help` (uruchomienie z `--help` wykonuje skrypt).
 
 ## Pakowanie / monorepo (faza 6, opcjonalna)
-- [ ] `packages/usi-geo` (klient HERE, klucz wstrzykiwany) → `usi-store` (indeks/repozytorium, root wstrzykiwany) → `usi-merge`.
+- [x] `packages/usi-geo` (klient HERE, klucz i `base_url`/`timeout` wstrzykiwane; 20 testów + 1 live) — zrobione.
+- [ ] `usi-store` (indeks/repozytorium, katalog główny wstrzykiwany) — następny; zależy od singletonów `InvestmentIndex`/`config`.
+- [ ] `usi-merge` (merger + tożsamość; najpierw uczynić publiczne nazwy prywatne, patrz faza 5) — po `usi-store`.
 - [ ] Docelowo `apps/tracker/`, jeden `pyproject.toml` / workspace, jedna lista zależności (obecnie `pyproject.toml` +
       `python_worker/requirements.txt` pilnowane testem `tests/test_dependency_consistency.py`).
 - [ ] `portal_matcher` zostaje w aplikacji. `ui/` jako statyczne zasoby, bez budowania.

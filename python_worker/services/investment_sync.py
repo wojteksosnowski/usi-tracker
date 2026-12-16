@@ -564,7 +564,7 @@ class InvestmentSyncService:
             return
         import logging
         logging.getLogger(__name__).info(f"Brak współrzędnych z portalu. Uruchamiam geokodowanie ratunkowe dla: {full_address}")
-        from python_worker.services.here_maps_service import HereMapsService
+        from usi_geo import HereMapsService
         from python_worker.config import HERE_API_KEY
         here_service = HereMapsService(api_key=HERE_API_KEY)
         lat, lng = here_service.geocode_address(full_address)

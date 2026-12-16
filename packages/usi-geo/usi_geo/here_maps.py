@@ -4,7 +4,7 @@ import requests
 import urllib.request
 import urllib.parse
 
-logger = logging.getLogger("USIWorker.HereMapsService")
+logger = logging.getLogger("usi_geo.here")
 
 class HereMapsService:
     """
@@ -30,8 +30,14 @@ class HereMapsService:
     _GEOCODE_URL = "https://geocode.search.hereapi.com/v1/geocode"
     _BROWSE_URL = "https://browse.search.hereapi.com/v1/browse"
 
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, base_url: str | None = None, timeout: float = 10):
+        """`base_url` (optional) replaces the HERE search hosts, e.g. for a local test server; `timeout` is per request (s)."""
+        self.timeout = timeout
         self.api_key = api_key
+        if base_url:
+            base = base_url.rstrip("/")
+            self._GEOCODE_URL = f"{base}/v1/geocode"
+            self._BROWSE_URL = f"{base}/v1/browse"
 
     def geocode_address(self, address: str) -> tuple[float, float] | tuple[None, None]:
         """Convert address string to (lat, lon) using HERE Geocoding API."""
@@ -41,7 +47,7 @@ class HereMapsService:
         try:
             params = urllib.parse.urlencode({"q": address, "apiKey": self.api_key})
             url = f"{self._GEOCODE_URL}?{params}"
-            resp = requests.get(url, timeout=10)
+            resp = requests.get(url, timeout=self.timeout)
             if resp.status_code != 200:
                 logger.error(f"HERE Geocode API returned {resp.status_code}: {resp.text}")
                 return None, None

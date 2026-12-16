@@ -23,7 +23,7 @@ def _build(name: str):
         from python_worker.services.investment_service import InvestmentService
         return InvestmentService(Path(USI_DATA_DIR), Path(PUBLIC_USI_DIR))
     if name == "here_maps_service":
-        from python_worker.services.here_maps_service import HereMapsService
+        from usi_geo import HereMapsService
         if not HERE_API_KEY:
             raise RuntimeError("Brak zmiennej środowiskowej HERE_API_KEY (wymagana przez usługi HERE)")
         return HereMapsService(HERE_API_KEY)
