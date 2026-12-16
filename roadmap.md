@@ -99,6 +99,15 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             dev masters, `create_developer_file`, wyszukiwanie po id); w aplikacji zostają `generate_usi_id`, `save_raw_json`/
             `save_dev_raw_json` (`usi_scrapers`), `save_discovery_snapshot`/`get_total_pending_count` (`DeveloperManager`),
             `list_developers`, `_enrich_with_master` i helpery `_inv_*` (indeks inwestycji). Jedyny nowy szew: `_upsert_index`.
+- [ ] **Podejrzane zachowania `InvestmentIdentityResolver` (testy: `tests/test_investment_identity.py`, 43; nie zmieniane):**
+      - gałąź `IM-*` kończy się przed sprawdzeniem `meta` i `deletion_list.json` (zawsze `meta=None`, `logs=[]`).
+      - `images_dir` to ścieżka z podmienionym każdym wystąpieniem `"USIdata"` na `"USI"`, ignorując `public_usi_dir`.
+      - fallback z dysku wyklucza `usi_dev_` w nazwie, a globowanie kotwicy w `_map_resources_from_entry` już nie.
+      - częściowo znany `portal` bez `portal_id` jest nadpisywany przez `sources` (kolejność `rp`, `oto`, `to`).
+      - nieistniejący `file_path` pomija `folder_path` (gałąź `else`) i od razu schodzi do `tech_manager`.
+      - `build_index()` ignoruje `data_dir`/`public_usi_dir` (globalny singleton indeksu).
+      - `metadata["slug"]` dla brakujących slugów daje `"None/None"`.
+      - luka testu: wyłączenie sortowania „kandydat z `master_id` najpierw" nie wywraca żadnego testu (kolejność `rglob` bywa przypadkowo poprawna).
 - [ ] **Podejrzane zachowania `DeveloperRepository` (testy: `tests/test_developer_repository.py`, 44; nie zmieniane):**
       - `_dev_file_path(slug)` i `create_developer_file()` szukają `usi_dev_*_{slug}.json`, a plik powstaje jako `usi_dev_{portal}_{portal_id}.json`;
         kolejne wywołania bez `usi_dev_id` alokują nowe id. Brak `portal_mapping` zapisuje `usi_dev_unknown_unknown.json`.
