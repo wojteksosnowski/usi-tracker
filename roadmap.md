@@ -95,6 +95,12 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             (9 pozycji porównanych). Testy pinujące: `tests/test_investment_index_engine.py` (12) + `packages/usi-store/tests/test_investment_index.py` (14).
       - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,
             `COUNTERS_PATH` i dostawcy inwentarza zamiast importu `investment_index`.
+- [ ] **Podejrzane zachowania `InvestmentRepository` (testy: `tests/test_investment_repository.py`, 36; nie zmieniane):**
+      - `get_deleted_items` dla nieznanego id: `_get_dir_from_system_id` rzuca `FileNotFoundError` przed przypisaniem `deletion_file`,
+        a `except Exception` loguje `deletion_file` -> `UnboundLocalError` zamiast zwrotu `[]` (prawdziwy błąd).
+      - `get_ratings("IM-...")` zawsze `{}`, nawet gdy master ma oceny inline (resolver zwraca `meta=None`).
+      - `get_master_data(master_id, inv_dir)`: argument `inv_dir` nieużywany; `InvestmentMerger._load_master_file` tworzy katalog
+        `USImaster/` jako efekt uboczny wyszukiwania nieznanego mastera.
 - [ ] **Podejrzane zachowania `developer_index` (testy: `tests/test_developer_index_engine.py`, 27; nie zmieniane):**
       - `rebuild()` i `remove()` nie unieważniają cache `load()` (w przeciwieństwie do `upsert()`); poprawność zależy od zmiany `mtime`.
       - cache `load_master_index()` kluczowany samym `mtime`, bez ścieżki (kolizja dla dwóch katalogów deweloperów z tym samym `mtime`).
