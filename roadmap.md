@@ -86,8 +86,9 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
       - [x] plaster 1: `usi_store.io.write_json_atomically` i `usi_store.geo.distance_km` (bez zależności od `python_worker`, 12 testów).
       - [ ] `python_worker/utils.py` to tymczasowy re-export; usunąć, gdy `portal_matcher.py:251` i `stage_detector.py:107`
             (Twoje niezacommitowane pliki) zaimportują `usi_store.io`.
-      - [ ] plaster 2: `developer_index` (plik indeksu deweloperów) z wstrzykiwanymi `find_developer`/`list_developers` zamiast
-            `DeveloperManager` (pętla importów index → manager → repository → index); `get_shared_developer_index(dev_dir)`.
+      - [x] plaster 2: silnik pliku indeksu deweloperów w `usi_store.developer_index` (wstrzykiwane `enrich` i `get_developer`,
+            `dev_dir` jako parametr); `python_worker/developer_index.py` to cienki adapter o tych samych nazwach. Czysty ruch kodu,
+            podejrzane zachowania bez zmian (patrz niżej). Zweryfikowano: te same sumy kontrolne prawdziwych indeksów przed/po.
       - [ ] plaster 3: silnik `InvestmentIndex` (singleton, 663 linie) z wstrzykiwanymi: korzeń, katalog mastera/deweloperów,
             resolver deweloperów; `_build_index_entry` zostaje po stronie aplikacji. Testy pinujące: `tests/test_investment_index_engine.py` (12).
       - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,

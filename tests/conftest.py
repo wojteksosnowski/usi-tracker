@@ -101,7 +101,7 @@ def isolated_runtime(tmp_path, monkeypatch):
 
     import python_worker.config as config
     import python_worker.developer_indexer as dev_idx_mod
-    import python_worker.developer_index as dev_index_file_mod
+    import usi_store.developer_index as dev_index_file_mod
     import python_worker.investment_index as idx_mod
 
     monkeypatch.setattr(config, "USI_DATA_DIR", data_dir)
