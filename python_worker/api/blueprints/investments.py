@@ -493,8 +493,8 @@ def get_developer_detail(usi_dev_id):
     return response
 
 
-@investments_bp.route("/developer/<usi_dev_id>/merge", methods=["POST"])
-def merge_developer(usi_dev_id):
+def _handle_developer_merge_action(usi_dev_id: str, action: str):
+    """Shared handler for developer merge/unmerge endpoints."""
     from python_worker.developer_manager import DeveloperManager
     from python_worker.config import USI_DATA_DIR
     from pathlib import Path
@@ -504,30 +504,24 @@ def merge_developer(usi_dev_id):
         abort(400)
     try:
         dm = DeveloperManager(USI_DATA_DIR, Path(USI_DATA_DIR).parent / "USIdev")
-        if dm.merge_by_id(usi_dev_id, source_id):
+        ok = dm.merge_by_id(usi_dev_id, source_id) if action == "merge" else dm.unmerge_by_id(usi_dev_id, source_id)
+        if ok:
             return jsonify({"ok": True})
-        return jsonify({"ok": False, "error": "Merge failed — check server logs"}), 422
+        msg = "Merge failed — check server logs" if action == "merge" else "Unmerge failed"
+        return jsonify({"ok": False, "error": msg}), 422
     except Exception as e:
-        logger.exception("merge_developer error: %s", e)
+        logger.exception("%s_developer error: %s", action, e)
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@investments_bp.route("/developer/<usi_dev_id>/merge", methods=["POST"])
+def merge_developer(usi_dev_id):
+    return _handle_developer_merge_action(usi_dev_id, "merge")
+
 
 @investments_bp.route("/developer/<usi_dev_id>/unmerge", methods=["POST"])
 def unmerge_developer(usi_dev_id):
-    from python_worker.developer_manager import DeveloperManager
-    from python_worker.config import USI_DATA_DIR
-    from pathlib import Path
-    payload = request.get_json() or {}
-    source_id = payload.get("source_id")
-    if not source_id:
-        abort(400)
-    try:
-        dm = DeveloperManager(USI_DATA_DIR, Path(USI_DATA_DIR).parent / "USIdev")
-        if dm.unmerge_by_id(usi_dev_id, source_id):
-            return jsonify({"ok": True})
-        return jsonify({"ok": False, "error": "Unmerge failed"}), 422
-    except Exception as e:
-        logger.exception("unmerge_developer error: %s", e)
-        return jsonify({"ok": False, "error": str(e)}), 500
+    return _handle_developer_merge_action(usi_dev_id, "unmerge")
 
 
 @investments_bp.route("/developer/<usi_dev_id>/toggle-virtual", methods=["POST"])

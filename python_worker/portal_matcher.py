@@ -248,8 +248,8 @@ def save_suggestions(suggestions: list, output_path: Path):
         }
         for s in suggestions
     ]
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    from python_worker.utils import write_json_atomically
+    write_json_atomically(output_path, data, indent=2)
     logger.info(f"Saved {len(data)} match suggestions to {output_path}")
 
 

@@ -104,8 +104,8 @@ def run_stage_detection(data_dir: Path) -> dict:
                 result["stage_is_current"] = s["current"]
                 break
 
-        with open(result_path, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=4, ensure_ascii=False)
+        from python_worker.utils import write_json_atomically
+        write_json_atomically(result_path, result, indent=4)
         logger.info(f"Updated {result_path} ({len(stages)} stages, {len(sibling_folders)} siblings)")
         updated += 1
 
@@ -148,8 +148,7 @@ def run_stage_detection(data_dir: Path) -> dict:
                 "sibling_stage_folders": other_folders,
             }
 
-            with open(stub_path, "w", encoding="utf-8") as f:
-                json.dump(stub, f, indent=4, ensure_ascii=False)
+            write_json_atomically(stub_path, stub, indent=4)
             logger.info(f"Created stub {stub_path}")
             stubs_created += 1
 

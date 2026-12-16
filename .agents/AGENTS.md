@@ -14,3 +14,5 @@
 - **Zakaz mocków i tautologii w testach**: W nowych i modyfikowanych testach bezwzględnie zakazuje się używania `MagicMock`/`patch` do zaślepiania logiki wewnętrznej oraz pisania testów tautologicznych. Testy muszą operować na realnych strukturach danych (`tmp_path`, prawdziwe pliki JSON) lub na żywych wywołaniach (`@pytest.mark.live`).
 
 - **Globalna weryfikacja przy błędzie jednostkowym**: Gdy zgłoszony zostanie błąd dotyczący jednego rekordu (np. brak zdjęć, błędne mapowanie, brakujące pole), należy **zawsze** przeskanować pozostałe rekordy w bazie danych pod kątem występowania tego samego problemu.
+
+- **Zakaz przedwczesnego `GOAL_COMPLETE`**: Nigdy nie oznaczaj zadania `/goal` jako ukończonego (`<!-- GOAL_COMPLETE -->`), dopóki docelowy rekord i testy E2E nie potwierdzą faktycznego spełnienia celu (np. fizyczne pliki na dysku, `images_count > 0` w JSON i odpowiedź HTTP 200). Jeśli problem nadal występuje, zgłoś blokadę wprost zamiast oznaczać cel jako ukończony.
