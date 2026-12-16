@@ -97,6 +97,15 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
             w aplikacji zostają `get_all_system_ids` i `get_master_data`. Czysty ruch, ciała metod identyczne.
     - [ ] plaster 4b: `developer_repository` (748 linii; importy `usi_scrapers`, adapter indeksu, `DeveloperManager`, indeks inwestycji,
             konfiguracja, 7 importów w ciele funkcji; brak własnych testów) — najpierw testy charakteryzujące, potem podział.
+- [ ] **Podejrzane zachowania `DeveloperRepository` (testy: `tests/test_developer_repository.py`, 44; nie zmieniane):**
+      - `_dev_file_path(slug)` i `create_developer_file()` szukają `usi_dev_*_{slug}.json`, a plik powstaje jako `usi_dev_{portal}_{portal_id}.json`;
+        kolejne wywołania bez `usi_dev_id` alokują nowe id. Brak `portal_mapping` zapisuje `usi_dev_unknown_unknown.json`.
+      - `create_developer_file()` zastępuje `portal_mapping` zamiast scalać portale; dla portalu `to` lookup używa `agency_id`, a nazwa pliku `id`.
+      - `save_discovery_snapshot()` sprawdza `dev.get("directory")`, którego `get_developer_by_id()` nigdy nie ustawia (fallback `dev_dir/<id>/discovery.json`);
+        `_find_anchor_by_id()` ignoruje płaskie `dev_dir/usi_dev_*.json`.
+      - `list_developers(only_merged=True)` zawiera niescalonych deweloperów, jeśli mają jakikolwiek wpis w `portal_mapping`.
+      - `_enrich_with_master`: placeholder `{"_inferred": True}` wnioskowany z inwestycji dziecka jest truthy, więc prawdziwy
+        `portal_mapping` dziecka nigdy nie jest kopiowany do mastera.
 - [ ] **Podejrzane zachowania `InvestmentRepository` (testy: `tests/test_investment_repository.py`, 36; nie zmieniane):**
       - `get_deleted_items` dla nieznanego id: `_get_dir_from_system_id` rzuca `FileNotFoundError` przed przypisaniem `deletion_file`,
         a `except Exception` loguje `deletion_file` -> `UnboundLocalError` zamiast zwrotu `[]` (prawdziwy błąd).
