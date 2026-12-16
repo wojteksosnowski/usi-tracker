@@ -89,8 +89,10 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
       - [x] plaster 2: silnik pliku indeksu deweloperów w `usi_store.developer_index` (wstrzykiwane `enrich` i `get_developer`,
             `dev_dir` jako parametr); `python_worker/developer_index.py` to cienki adapter o tych samych nazwach. Czysty ruch kodu,
             podejrzane zachowania bez zmian (patrz niżej). Zweryfikowano: te same sumy kontrolne prawdziwych indeksów przed/po.
-      - [ ] plaster 3: silnik `InvestmentIndex` (singleton, 663 linie) z wstrzykiwanymi: korzeń, katalog mastera/deweloperów,
-            resolver deweloperów; `_build_index_entry` zostaje po stronie aplikacji. Testy pinujące: `tests/test_investment_index_engine.py` (12).
+      - [x] plaster 3: silnik indeksu inwestycji w `usi_store.investment_index.InvestmentIndexStore` (stan, trwałość, wyszukiwania,
+            wstrzykiwane `scan`); w `python_worker/investment_index.py` zostają singleton `InvestmentIndex(InvestmentIndexStore)`,
+            `_build_index_entry`, skan katalogów i `upsert`/`remove`. Czysty ruch kodu; zachowanie na prawdziwym indeksie identyczne
+            (9 pozycji porównanych). Testy pinujące: `tests/test_investment_index_engine.py` (12) + `packages/usi-store/tests/test_investment_index.py` (14).
       - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,
             `COUNTERS_PATH` i dostawcy inwentarza zamiast importu `investment_index`.
 - [ ] **Podejrzane zachowania `developer_index` (testy: `tests/test_developer_index_engine.py`, 27; nie zmieniane):**
