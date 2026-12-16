@@ -22,6 +22,7 @@ dependencies = [
     "python-dotenv",
     "usi-scrapers>=1.4.7",
     "usi-geo>=0.1.0",
+    "usi-store>=0.1.0",
     "filelock",
     "python-slugify",
     "weasyprint>=62",

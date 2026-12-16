@@ -1,5 +1,4 @@
 import re
-import math
 import json
 from pathlib import Path
 from datetime import datetime, timezone
@@ -80,11 +79,3 @@ def update_anchor_json(system_id: str, update_fn) -> bool:
         logging.getLogger(__name__).error(f"update_anchor_json failed for {system_id}: {e}")
         return False
 
-def _calculate_distance(lat1, lon1, lat2, lon2):
-    """Oblicza odległość między dwoma punktami (Haversine)."""
-    R = 6371  # Promień Ziemi w km
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return R * c

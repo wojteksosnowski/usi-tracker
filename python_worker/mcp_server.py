@@ -242,7 +242,7 @@ def repair_investment_images(system_id: str, refresh_on_404: bool = True, base_d
     from python_worker.services.investment_identity import InvestmentIdentityResolver
     from python_worker.services.image_sync import ImageSyncService
     from python_worker.services.scraper_gateway import ScraperGateway
-    from python_worker.utils import write_json_atomically
+    from usi_store.io import write_json_atomically
 
     root = base_dir or Path(__file__).resolve().parent.parent
     data_dir = root / "Public" / "USIdata"

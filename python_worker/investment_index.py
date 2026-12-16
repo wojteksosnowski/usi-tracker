@@ -48,7 +48,7 @@ def _build_index_entry(raw: dict, file_path: Path, base_path: Path, dev_id_map: 
         usi_dev_id = _resolve_usi_dev_id_for_raw(raw, base_path, dev_id_map, Path(file_path).name)
         if usi_dev_id:
             raw["usi_dev_id"] = usi_dev_id
-            from python_worker.utils import write_json_atomically
+            from usi_store.io import write_json_atomically
             write_json_atomically(file_path, raw)
 
     loc = raw.get("location", {})
@@ -185,7 +185,7 @@ class InvestmentIndex:
         Wyszukuje inwestycje w pobliżu wskazanych współrzędnych geograficznych.
         Wykorzystuje dynamiczny Bounding Box i operacje w pamięci podręcznej RAM.
         """
-        from python_worker.api.utils import _calculate_distance
+        from usi_store.geo import distance_km
         import math
 
         all_invs = self.get_all()
@@ -223,7 +223,7 @@ class InvestmentIndex:
                     inv_status = master_inv.get("status", inv_status)
                     inv_ratings = master_inv.get("ratings", inv_ratings)
 
-            dist = _calculate_distance(lat, lon, lat2, lon2)
+            dist = distance_km(lat, lon, lat2, lon2)
             if dist <= max_dist_km:
                 inv_copy = inv.copy()
                 inv_copy["distance"] = round(dist, 2)
@@ -244,7 +244,7 @@ class InvestmentIndex:
         cached_index: Optional[List[Dict[str, Any]]] = None
     ) -> List[Dict[str, Any]]:
         """Calculates nearby investments using the global index with a bounding box optimization."""
-        from python_worker.api.utils import _calculate_distance
+        from usi_store.geo import distance_km
         
         if not coords or not coords[0]: 
             return []
@@ -265,7 +265,7 @@ class InvestmentIndex:
             if abs(lat2 - lat1) > LAT_BOUND_THRESHOLD or abs(lon2 - lon1) > LON_BOUND_THRESHOLD: 
                 continue
 
-            dist = _calculate_distance(lat1, lon1, lat2, lon2)
+            dist = distance_km(lat1, lon1, lat2, lon2)
             if dist <= max_dist_km:
                 nearby.append({
                     "usi_inv_id": other.get("usi_inv_id"),

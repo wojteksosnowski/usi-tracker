@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 from datetime import datetime
 from python_worker.config import get_shared_tech_manager
-from python_worker.utils import write_json_atomically
+from usi_store.io import write_json_atomically
 
 logger = logging.getLogger("USIWorker.InvestmentRepo")
 

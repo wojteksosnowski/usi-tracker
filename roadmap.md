@@ -82,7 +82,24 @@ Zrobione: jedna reguła `usi_dev_id` (`services/developer_id_resolution.py`), in
 
 ## Pakowanie / monorepo (faza 6, opcjonalna)
 - [x] `packages/usi-geo` (klient HERE, klucz i `base_url`/`timeout` wstrzykiwane; 20 testów + 1 live) — zrobione.
-- [ ] `usi-store` (indeks/repozytorium, katalog główny wstrzykiwany) — następny; zależy od singletonów `InvestmentIndex`/`config`.
+- [ ] `usi-store` (indeks/repozytorium, katalog główny wstrzykiwany):
+      - [x] plaster 1: `usi_store.io.write_json_atomically` i `usi_store.geo.distance_km` (bez zależności od `python_worker`, 12 testów).
+      - [ ] `python_worker/utils.py` to tymczasowy re-export; usunąć, gdy `portal_matcher.py:251` i `stage_detector.py:107`
+            (Twoje niezacommitowane pliki) zaimportują `usi_store.io`.
+      - [ ] plaster 2: `developer_index` (plik indeksu deweloperów) z wstrzykiwanymi `find_developer`/`list_developers` zamiast
+            `DeveloperManager` (pętla importów index → manager → repository → index); `get_shared_developer_index(dev_dir)`.
+      - [ ] plaster 3: silnik `InvestmentIndex` (singleton, 663 linie) z wstrzykiwanymi: korzeń, katalog mastera/deweloperów,
+            resolver deweloperów; `_build_index_entry` zostaje po stronie aplikacji. Testy pinujące: `tests/test_investment_index_engine.py` (12).
+      - [ ] plaster 4: repozytoria (`investment_repository`, `developer_repository`) — wymagają wstrzyknięcia `tech_manager`,
+            `COUNTERS_PATH` i dostawcy inwentarza zamiast importu `investment_index`.
+- [ ] **Podejrzane zachowania `InvestmentIndex` (wykryte przez testy charakteryzujące, nie zmieniane):**
+      - `add_or_update()` nie aktualizuje `_portal_id_map`, a `remove()` go nie czyści: id typu `rp_123` rozwiązuje się dopiero po `rebuild()`/przeładowaniu.
+      - docstring `add_or_update` mówi, że rekordy z `master_id` są usuwane z indeksu; kod je zostawia i filtruje w `get_all()`;
+        `rebuild()` buduje nieużywany zbiór `master_member_ids`.
+      - moduł `rebuild(data_dir, public_usi_dir)`, `load(data_dir)`, `get_index(data_dir)` ignorują argumenty ścieżek (zawsze singleton).
+      - fallback w `upsert()` dla nieznanego id szuka `usi_{portal}_{inv_id}.json` zamiast `usi_{portal}_{portal_id}.json` i przekazuje
+        id wywołującego do `add_or_update` (ryzyko zdublowanych wpisów dla id w formie portalowej).
+      - `load_or_rebuild()` przebudowuje tylko, gdy `_index.json` nie istnieje; pusty lub uszkodzony plik zostawia indeks pusty bez auto-rebuildu.
 - [ ] `usi-merge` (merger + tożsamość; najpierw uczynić publiczne nazwy prywatne, patrz faza 5) — po `usi-store`.
 - [ ] Docelowo `apps/tracker/`, jeden `pyproject.toml` / workspace, jedna lista zależności (obecnie `pyproject.toml` +
       `python_worker/requirements.txt` pilnowane testem `tests/test_dependency_consistency.py`).

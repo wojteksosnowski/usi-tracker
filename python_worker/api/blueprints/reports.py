@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, abort, request, Response
 from python_worker.config import USI_DATA_DIR, USI_DEV_DIR
 from python_worker.services.investment_loader import load_investment as _load_investment
 from python_worker.services.amenity_scorer import calculate_ocena_log as _calculate_ocena_log
-from python_worker.api.utils import _calculate_distance
+from usi_store.geo import distance_km
 from python_worker.developer_manager import DeveloperManager
 from python_worker.config import PUBLIC_USI_DIR, USI_DATA_DIR
 from python_worker.gmaps_url import parse_gmaps_location

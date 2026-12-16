@@ -8,5 +8,6 @@ flask>=3.0
 filelock
 # usi-scrapers: vendored w packages/usi-scrapers, instalowany edytowalnie (scripts/update_scrapers.sh)
 # usi-geo: vendored w packages/usi-geo, instalowany edytowalnie (pip install -e packages/usi-geo)
+# usi-store: vendored w packages/usi-store, instalowany edytowalnie (pip install -e packages/usi-store)
 python-slugify
 weasyprint>=62

@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import datetime
 from python_worker.slug_utils import slugify
 from usi_scrapers import api as scraper_api
-from python_worker.utils import write_json_atomically
+from usi_store.io import write_json_atomically
 
 _counter_lock = threading.Lock()
 logger = logging.getLogger(__name__)
